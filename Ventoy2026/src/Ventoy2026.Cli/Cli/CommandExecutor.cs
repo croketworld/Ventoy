@@ -6,7 +6,7 @@ using Ventoy2026.Core.Services;
 namespace Ventoy2026.Cli.Cli;
 
 /// <summary>
-/// Executes non-interactive CLI commands (list, install, update, help, version).
+/// Executes non-interactive CLI commands (list, install, update, images, menu, help, version).
 /// Supports --json / --json-progress so Phase 3 WinForms can invoke and parse live progress.
 /// </summary>
 public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRenderer ui)
@@ -22,7 +22,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
                 return 1;
 
             case CliCommandKind.Version:
-                Console.WriteLine($"{loc.T("app.title")} — v1.0.0 ({loc.T("app.url")})");
+                Console.WriteLine($"{loc.T("app.title")} — v2.0.0 ({loc.T("app.url")})");
                 return 0;
 
             case CliCommandKind.Help:
@@ -39,6 +39,24 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
 
             case CliCommandKind.Update:
                 return await ExecuteUpdateAsync(cmd, ct);
+
+            case CliCommandKind.ImagesList:
+                return await ExecuteImagesListAsync(cmd, ct);
+
+            case CliCommandKind.ImagesAdd:
+                return await ExecuteImagesAddAsync(cmd, ct);
+
+            case CliCommandKind.ImagesRemove:
+                return await ExecuteImagesRemoveAsync(cmd, ct);
+
+            case CliCommandKind.MenuShow:
+                return await ExecuteMenuShowAsync(cmd, ct);
+
+            case CliCommandKind.MenuOrder:
+                return await ExecuteMenuOrderAsync(cmd, ct);
+
+            case CliCommandKind.MenuAlias:
+                return await ExecuteMenuAliasAsync(cmd, ct);
 
             default:
                 return 0;
@@ -223,6 +241,242 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         }
 
         return result.Success ? 0 : (result.ExitCode == 0 ? 1 : result.ExitCode);
+    }
+
+    private async Task<int> ExecuteImagesListAsync(ParsedCommand cmd, CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+        var (drive, exitCode) = await ResolveInstalledDriveAsync(cmd, ct);
+        if (drive is null) return exitCode;
+
+        var images = await orchestrator.ListImagesAsync(drive, ct);
+        if (cmd.JsonOutput)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(images));
+            return 0;
+        }
+
+        if (images.Count == 0)
+        {
+            ui.WriteWarning(loc.T("images.list.empty"));
+            return 0;
+        }
+
+        var defTag = loc.T("images.list.default_tag");
+        foreach (var img in images)
+        {
+            var marker = img.IsDefault ? $" [{defTag}]" : string.Empty;
+            var aliasPart = string.IsNullOrWhiteSpace(img.Alias) ? string.Empty : $" — \"{img.Alias}\"";
+            Console.WriteLine($"  {img.OrderIndex}. {img.RelativePath} ({img.FormattedSize}){aliasPart}{marker}");
+        }
+        return 0;
+    }
+
+    private async Task<int> ExecuteImagesAddAsync(ParsedCommand cmd, CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+        var (drive, exitCode) = await ResolveInstalledDriveAsync(cmd, ct);
+        if (drive is null) return exitCode;
+
+        if (string.IsNullOrWhiteSpace(cmd.SourceFilePath))
+        {
+            ui.WriteError(loc.T("cli.error.missing_file"));
+            return 1;
+        }
+
+        if (!cmd.JsonOutput)
+        {
+            ui.WriteInfo(loc.T("images.add.running", drive.DriveLetterOrMount));
+            Console.WriteLine();
+        }
+
+        var result = await orchestrator.AddImageAsync(
+            drive,
+            cmd.SourceFilePath,
+            cmd.TargetSubFolder,
+            cmd.MenuAlias,
+            cmd.DryRun,
+            CreateProgressHandler(cmd.JsonOutput),
+            ct);
+
+        if (cmd.JsonOutput)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(result));
+        }
+        else if (result.Success)
+        {
+            Console.WriteLine();
+            ui.WriteSuccess(result.Message);
+        }
+        else
+        {
+            Console.WriteLine();
+            ui.WriteError(result.Message);
+        }
+
+        return result.Success ? 0 : (result.ExitCode == 0 ? 1 : result.ExitCode);
+    }
+
+    private async Task<int> ExecuteImagesRemoveAsync(ParsedCommand cmd, CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+        var (drive, exitCode) = await ResolveInstalledDriveAsync(cmd, ct);
+        if (drive is null) return exitCode;
+
+        if (string.IsNullOrWhiteSpace(cmd.ImagePath))
+        {
+            ui.WriteError(loc.T("cli.error.missing_image"));
+            return 1;
+        }
+
+        if (!cmd.AutoConfirm)
+        {
+            var confirm = ui.ReadYesNoOrBack(loc.T("images.remove.confirm", cmd.ImagePath), defaultYes: false, allowBack: false);
+            if (confirm != true)
+            {
+                ui.WriteWarning(loc.T("images.remove.cancelled"));
+                return 0;
+            }
+        }
+
+        var result = await orchestrator.RemoveImageAsync(drive, cmd.ImagePath, cmd.DryRun, ct);
+        if (cmd.JsonOutput)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(result));
+        }
+        else if (result.Success)
+        {
+            ui.WriteSuccess(result.Message);
+        }
+        else
+        {
+            ui.WriteError(result.Message);
+        }
+
+        return result.Success ? 0 : (result.ExitCode == 0 ? 1 : result.ExitCode);
+    }
+
+    private async Task<int> ExecuteMenuShowAsync(ParsedCommand cmd, CancellationToken ct)
+    {
+        var (drive, exitCode) = await ResolveInstalledDriveAsync(cmd, ct);
+        if (drive is null) return exitCode;
+
+        var config = await orchestrator.LoadBootMenuConfigAsync(drive, ct);
+        if (cmd.JsonOutput)
+        {
+            Console.WriteLine(orchestrator.BuildVentoyJsonPreview(config));
+            return 0;
+        }
+
+        Console.WriteLine(orchestrator.BuildVentoyJsonPreview(config));
+        return 0;
+    }
+
+    private async Task<int> ExecuteMenuOrderAsync(ParsedCommand cmd, CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+        var (drive, exitCode) = await ResolveInstalledDriveAsync(cmd, ct);
+        if (drive is null) return exitCode;
+
+        if (cmd.OrderedImages.Count == 0 && cmd.DefaultImage is null && !cmd.MenuTimeoutSeconds.HasValue && !cmd.MenuMode.HasValue)
+        {
+            ui.WriteError(loc.T("cli.error.missing_images_order"));
+            return 1;
+        }
+
+        var config = await orchestrator.LoadBootMenuConfigAsync(drive, ct);
+        if (cmd.OrderedImages.Count > 0)
+        {
+            config.ImageOrder = [.. cmd.OrderedImages];
+        }
+        if (!string.IsNullOrWhiteSpace(cmd.DefaultImage))
+        {
+            config.DefaultImage = VentoyImageFormats.NormalizeVentoyPath(cmd.DefaultImage);
+        }
+        if (cmd.MenuTimeoutSeconds.HasValue)
+        {
+            config.MenuTimeoutSeconds = cmd.MenuTimeoutSeconds.Value;
+        }
+        if (cmd.MenuMode.HasValue)
+        {
+            config.DefaultMenuMode = cmd.MenuMode.Value;
+        }
+
+        var result = await orchestrator.SaveBootMenuConfigAsync(drive, config, cmd.DryRun, ct);
+        if (cmd.JsonOutput)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(result));
+        }
+        else if (result.Success)
+        {
+            ui.WriteSuccess(result.Message);
+        }
+        else
+        {
+            ui.WriteError(result.Message);
+        }
+
+        return result.Success ? 0 : (result.ExitCode == 0 ? 1 : result.ExitCode);
+    }
+
+    private async Task<int> ExecuteMenuAliasAsync(ParsedCommand cmd, CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+        var (drive, exitCode) = await ResolveInstalledDriveAsync(cmd, ct);
+        if (drive is null) return exitCode;
+
+        if (string.IsNullOrWhiteSpace(cmd.ImagePath))
+        {
+            ui.WriteError(loc.T("cli.error.missing_image"));
+            return 1;
+        }
+
+        var normImage = VentoyImageFormats.NormalizeVentoyPath(cmd.ImagePath);
+        var config = await orchestrator.LoadBootMenuConfigAsync(drive, ct);
+        if (string.IsNullOrWhiteSpace(cmd.MenuAlias))
+        {
+            config.Aliases.Remove(normImage);
+        }
+        else
+        {
+            config.Aliases[normImage] = cmd.MenuAlias.Trim();
+        }
+
+        var result = await orchestrator.SaveBootMenuConfigAsync(drive, config, cmd.DryRun, ct);
+        if (cmd.JsonOutput)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(result));
+        }
+        else if (result.Success)
+        {
+            ui.WriteSuccess(result.Message);
+        }
+        else
+        {
+            ui.WriteError(result.Message);
+        }
+
+        return result.Success ? 0 : (result.ExitCode == 0 ? 1 : result.ExitCode);
+    }
+
+    private async Task<(UsbDriveInfo? Drive, int ExitCode)> ResolveInstalledDriveAsync(ParsedCommand cmd, CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+        if (string.IsNullOrWhiteSpace(cmd.DriveTarget))
+        {
+            ui.WriteError(loc.T("cli.error.missing_drive"));
+            return (null, 1);
+        }
+
+        var installed = await orchestrator.GetInstalledDrivesAsync(ct);
+        var drive = FindDrive(installed, cmd.DriveTarget);
+        if (drive is null)
+        {
+            ui.WriteError(loc.T("cli.error.drive_not_found", cmd.DriveTarget));
+            return (null, 2);
+        }
+
+        return (drive, 0);
     }
 
     private IProgress<OperationProgress> CreateProgressHandler(bool jsonMode) =>

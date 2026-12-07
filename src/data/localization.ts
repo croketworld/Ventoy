@@ -6,7 +6,7 @@ export function detectBrowserLanguage(): AppLang {
   if (typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('es')) {
     return 'es';
   }
-  return 'es'; // Default to Spanish for this Spanish prompt while allowing instant EN toggle
+  return 'es';
 }
 
 export const STRINGS: Record<AppLang, Record<string, string>> = {
@@ -29,11 +29,12 @@ export const STRINGS: Record<AppLang, Record<string, string>> = {
     sidebarNoDrives: 'Sin pendrives conectados',
     sidebarToggleVentoy: 'Alternar Ventoy',
     sidebarUnplug: 'Expulsar',
-    sidebarTip: 'Conecta un USB mientras estás en el Paso 1 de Instalar para probar "Refrescar lista", o deja 2+ USB con Ventoy para ver "Actualizar todos".',
+    sidebarTip: 'Conecta un USB en el Paso 1 para probar "Refrescar lista", deja 2+ USB con Ventoy para "Actualizar todos", o entra en opción 3 para añadir ISOs y ordenar el menú de arranque.',
 
     mainMenuHeader: 'MENÚ PRINCIPAL',
     optInstall: 'Instalar',
     optUpdate: 'Actualizar',
+    optImages: 'Imágenes ISO y orden del menú de arranque',
     optLanguage: 'Idioma',
     optHelp: 'Ayuda',
     optExit: 'Salir',
@@ -48,8 +49,8 @@ export const STRINGS: Record<AppLang, Record<string, string>> = {
     langChanged: 'Idioma cambiado a Español.',
 
     helpHeader: 'GUÍA DE USO Y COMANDOS CLI',
-    helpIntro: 'Ventoy 2026 by CroketWorld instala y actualiza Ventoy de forma segura en Windows y Linux delegando el particionado y cargador GRUB2 al motor nativo de Ventoy.',
-    helpInteractive: 'MODO INTERACTIVO: Ejecuta ventoy2026 sin parámetros para abrir el asistente paso a paso con barra de progreso a color y doble confirmación.',
+    helpIntro: 'Ventoy 2026 by CroketWorld instala/actualiza Ventoy, copia imágenes arrancables (.iso/.wim/.img/.vhd/.vhdx/.efi) y configura el orden de carga de /ventoy/ventoy.json en Windows y Linux.',
+    helpInteractive: 'MODO INTERACTIVO: Ejecuta ventoy2026 sin parámetros para abrir el asistente paso a paso con gestión de imágenes, orden de carga y barra de progreso a color.',
     helpCommandsTitle: 'COMANDOS DE LÍNEA DE ARGUMENTOS:',
 
     updateHeader: 'ACTUALIZAR VENTOY',
@@ -92,7 +93,7 @@ export const STRINGS: Record<AppLang, Record<string, string>> = {
     installRunning: 'Instalando Ventoy en',
     installSuccess: '¡Ventoy se ha instalado correctamente en el pendrive!',
     backendExecuted: 'Motor Ventoy nativo ejecutado',
-    continuePrompt: 'Pulsa Enter o el botón para volver al menú principal',
+    continuePrompt: 'Pulsa Enter o el botón para continuar',
     exitedTitle: 'Aplicación cerrada (código de salida 0)',
     exitedBody: 'Has salido de Ventoy 2026 by CroketWorld.',
     relaunchBtn: 'Ejecutar ventoy2026 de nuevo',
@@ -104,7 +105,58 @@ export const STRINGS: Record<AppLang, Record<string, string>> = {
     stageBoot: 'Escribiendo cargador GRUB2 y VTOYEFI...',
     stageAlign: 'Verificando alineación 4KB y firma...',
     stageSync: 'Sincronizando búfer de disco...',
-    stageDone: 'Operación completada'
+    stageDone: 'Operación completada',
+
+    // Phase 2: Bootable Images & Ventoy Boot Menu Load Order
+    imgSelectHeader: 'IMÁGENES Y MENÚ DE ARRANQUE — SELECCIONAR PENDRIVE',
+    imgSelectHint: 'Selecciona el pendrive con Ventoy que deseas gestionar:',
+    imgHubHeader: 'GESTIÓN DE IMÁGENES Y MENÚ',
+    imgHubList: 'Ver imágenes instaladas y orden de carga actual',
+    imgHubAdd: 'Añadir archivo de imagen (.iso, .wim, .img, .vhd, .vhdx, .efi)',
+    imgHubOrder: 'Configurar orden de carga del menú de Ventoy',
+    imgHubRemove: 'Eliminar archivo de imagen del pendrive',
+    imgHubJson: 'Ver archivo /ventoy/ventoy.json generado',
+
+    imgListHeader: 'IMÁGENES EN EL PENDRIVE (ORDEN DE CARGA)',
+    imgListEmpty: 'No hay archivos de imagen en este pendrive todavía.',
+    imgDefaultBadge: 'POR DEFECTO',
+
+    imgAddHeader: 'AÑADIR ARCHIVO DE IMAGEN AL PENDRIVE',
+    imgAddPathPrompt: 'Ruta del archivo (.iso/.wim/.img/.vhd/.vhdx/.efi) o elige un ejemplo',
+    imgAddFolderPrompt: 'Subcarpeta destino en el pendrive (Enter = raíz /, ej. ISO)',
+    imgAddAliasPrompt: 'Nombre personalizado en el menú de Ventoy (opcional, Enter para omitir)',
+    imgAddRunning: 'Copiando imagen arrancable a',
+    imgAddStageCopy: 'Copiando bloques al pendrive',
+    imgAddStageJson: 'Actualizando /ventoy/ventoy.json...',
+    imgAddSuccess: 'Imagen copiada correctamente y registrada en /ventoy/ventoy.json.',
+    imgUnsupportedExt: 'Extensión no compatible. Usa .iso, .wim, .img, .vhd, .vhdx o .efi.',
+    imgAlreadyExists: 'Ya existe una imagen en esa ruta en el pendrive.',
+
+    imgRemoveHeader: 'ELIMINAR IMAGEN DEL PENDRIVE',
+    imgRemoveConfirm: '¿Seguro que deseas eliminar esta imagen del pendrive y del orden de arranque? (Y/N) [N]',
+    imgRemoveSuccess: 'Imagen eliminada del pendrive y de /ventoy/ventoy.json.',
+
+    orderHeader: 'ORDEN DE CARGA DEL MENÚ DE VENTOY',
+    orderViewLabel: 'Vista',
+    orderTimeoutLabel: 'Timeout',
+    orderDefaultLabel: 'Por defecto',
+    orderModeList: 'Lista (ListView)',
+    orderModeTree: 'Árbol (TreeView)',
+    orderTimeoutOff: 'Desactivado',
+    orderDefaultFirst: 'Primera imagen',
+    orderMoveUp: 'Subir posición (↑)',
+    orderMoveDown: 'Bajar posición (↓)',
+    orderMoveTop: 'Mover al #1',
+    orderSetDefault: 'Marcar como imagen por defecto',
+    orderEditAlias: 'Editar alias en el menú',
+    orderSetTimeout: 'Configurar timeout de auto-arranque (s)',
+    orderToggleMode: 'Alternar vista (Lista / Árbol)',
+    orderSave: 'Guardar cambios en /ventoy/ventoy.json',
+    orderPickPrompt: 'Número de imagen (1..N) o 0 para cancelar',
+    orderAliasPrompt: 'Nuevo alias para la imagen (vacío para quitar)',
+    orderTimeoutPrompt: 'Segundos de espera automática (0 = desactivar)',
+    orderSaved: 'Orden de carga y opciones guardadas en /ventoy/ventoy.json.',
+    orderJsonHeader: 'VISTA PREVIA DE /ventoy/ventoy.json'
   },
   en: {
     appTitle: 'Ventoy 2026 by CroketWorld',
@@ -125,11 +177,12 @@ export const STRINGS: Record<AppLang, Record<string, string>> = {
     sidebarNoDrives: 'No USB drives connected',
     sidebarToggleVentoy: 'Toggle Ventoy',
     sidebarUnplug: 'Eject',
-    sidebarTip: 'Plug a USB drive while on Install Step 1 to test "Refresh list", or keep 2+ Ventoy drives connected to see "Update all".',
+    sidebarTip: 'Plug a USB drive in Step 1 to test "Refresh list", keep 2+ Ventoy drives for "Update all", or open option 3 to add ISOs and configure boot load order.',
 
     mainMenuHeader: 'MAIN MENU',
     optInstall: 'Install',
     optUpdate: 'Update',
+    optImages: 'ISO Images & Boot Menu Order',
     optLanguage: 'Language',
     optHelp: 'Help',
     optExit: 'Exit',
@@ -144,8 +197,8 @@ export const STRINGS: Record<AppLang, Record<string, string>> = {
     langChanged: 'Language switched to English.',
 
     helpHeader: 'USAGE GUIDE & CLI COMMANDS',
-    helpIntro: 'Ventoy 2026 by CroketWorld safely installs and updates Ventoy on Windows and Linux by delegating partitioning and GRUB2 injection to the native Ventoy engine.',
-    helpInteractive: 'INTERACTIVE MODE: Run ventoy2026 with no arguments to launch the step-by-step console wizard with colored progress bar and double confirmation.',
+    helpIntro: 'Ventoy 2026 by CroketWorld installs/updates Ventoy, copies bootable images (.iso/.wim/.img/.vhd/.vhdx/.efi), and configures /ventoy/ventoy.json boot order on Windows and Linux.',
+    helpInteractive: 'INTERACTIVE MODE: Run ventoy2026 with no arguments to launch the step-by-step console wizard with image management, boot load ordering, and colored progress bar.',
     helpCommandsTitle: 'COMMAND-LINE ARGUMENTS:',
 
     updateHeader: 'UPDATE VENTOY',
@@ -188,7 +241,7 @@ export const STRINGS: Record<AppLang, Record<string, string>> = {
     installRunning: 'Installing Ventoy on',
     installSuccess: 'Ventoy was successfully installed on the USB drive!',
     backendExecuted: 'Native Ventoy engine command',
-    continuePrompt: 'Press Enter or click below to return to the main menu',
+    continuePrompt: 'Press Enter or click below to continue',
     exitedTitle: 'Process exited (exit code 0)',
     exitedBody: 'You exited Ventoy 2026 by CroketWorld.',
     relaunchBtn: 'Launch ventoy2026 again',
@@ -200,6 +253,57 @@ export const STRINGS: Record<AppLang, Record<string, string>> = {
     stageBoot: 'Writing GRUB2 bootloader and VTOYEFI...',
     stageAlign: 'Verifying 4KB alignment and disk signature...',
     stageSync: 'Syncing disk buffers...',
-    stageDone: 'Operation completed'
+    stageDone: 'Operation completed',
+
+    // Phase 2: Bootable Images & Ventoy Boot Menu Load Order
+    imgSelectHeader: 'IMAGES & BOOT MENU — SELECT USB DRIVE',
+    imgSelectHint: 'Select the Ventoy USB drive you want to manage:',
+    imgHubHeader: 'IMAGE & BOOT MENU MANAGER',
+    imgHubList: 'View installed images and current boot order',
+    imgHubAdd: 'Add bootable image (.iso, .wim, .img, .vhd, .vhdx, .efi)',
+    imgHubOrder: 'Configure Ventoy boot menu load order',
+    imgHubRemove: 'Remove image file from USB drive',
+    imgHubJson: 'Preview generated /ventoy/ventoy.json',
+
+    imgListHeader: 'IMAGES ON USB DRIVE (BOOT LOAD ORDER)',
+    imgListEmpty: 'No bootable image files found on this USB drive yet.',
+    imgDefaultBadge: 'DEFAULT',
+
+    imgAddHeader: 'ADD BOOTABLE IMAGE TO USB DRIVE',
+    imgAddPathPrompt: 'Image file path (.iso/.wim/.img/.vhd/.vhdx/.efi) or pick a sample',
+    imgAddFolderPrompt: 'Target subfolder on USB drive (Enter = root /, e.g. ISO)',
+    imgAddAliasPrompt: 'Custom Ventoy boot menu alias (optional, press Enter to skip)',
+    imgAddRunning: 'Copying bootable image to',
+    imgAddStageCopy: 'Copying blocks to USB drive',
+    imgAddStageJson: 'Updating /ventoy/ventoy.json...',
+    imgAddSuccess: 'Image copied and registered in /ventoy/ventoy.json.',
+    imgUnsupportedExt: 'Unsupported extension. Use .iso, .wim, .img, .vhd, .vhdx, or .efi.',
+    imgAlreadyExists: 'An image already exists at that path on this drive.',
+
+    imgRemoveHeader: 'REMOVE IMAGE FROM USB DRIVE',
+    imgRemoveConfirm: 'Are you sure you want to delete this image from the drive and boot order? (Y/N) [N]',
+    imgRemoveSuccess: 'Image removed from USB drive and /ventoy/ventoy.json.',
+
+    orderHeader: 'VENTOY BOOT MENU LOAD ORDER',
+    orderViewLabel: 'View',
+    orderTimeoutLabel: 'Timeout',
+    orderDefaultLabel: 'Default',
+    orderModeList: 'ListView',
+    orderModeTree: 'TreeView',
+    orderTimeoutOff: 'Disabled',
+    orderDefaultFirst: 'First image',
+    orderMoveUp: 'Move up (↑)',
+    orderMoveDown: 'Move down (↓)',
+    orderMoveTop: 'Move to #1',
+    orderSetDefault: 'Set as default boot image',
+    orderEditAlias: 'Edit menu alias',
+    orderSetTimeout: 'Set auto-boot timeout (seconds)',
+    orderToggleMode: 'Toggle view mode (List / Tree)',
+    orderSave: 'Save changes to /ventoy/ventoy.json',
+    orderPickPrompt: 'Image number (1..N) or 0 to cancel',
+    orderAliasPrompt: 'New alias for image (leave empty to clear)',
+    orderTimeoutPrompt: 'Auto-boot timeout in seconds (0 = disable)',
+    orderSaved: 'Boot load order and menu settings saved to /ventoy/ventoy.json.',
+    orderJsonHeader: 'PREVIEW OF /ventoy/ventoy.json'
   }
 };

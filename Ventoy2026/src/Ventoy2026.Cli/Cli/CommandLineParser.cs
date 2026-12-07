@@ -10,6 +10,12 @@ public enum CliCommandKind
     List,
     Install,
     Update,
+    ImagesList,
+    ImagesAdd,
+    ImagesRemove,
+    MenuShow,
+    MenuOrder,
+    MenuAlias,
     Error
 }
 
@@ -31,6 +37,16 @@ public sealed record ParsedCommand
     public bool AutoConfirm { get; init; }
     public bool DryRun { get; init; }
     public bool JsonOutput { get; init; }
+
+    // Phase 2: Bootable images & Ventoy boot menu order
+    public string? SourceFilePath { get; init; }
+    public string? TargetSubFolder { get; init; }
+    public string? ImagePath { get; init; }
+    public string? MenuAlias { get; init; }
+    public List<string> OrderedImages { get; init; } = [];
+    public string? DefaultImage { get; init; }
+    public int? MenuTimeoutSeconds { get; init; }
+    public VentoyMenuMode? MenuMode { get; init; }
 }
 
 public static class CommandLineParser
@@ -56,6 +72,15 @@ public static class CommandLineParser
         bool autoConfirm = false;
         bool dryRun = false;
         bool jsonOutput = false;
+
+        string? sourceFile = null;
+        string? targetFolder = null;
+        string? imagePath = null;
+        string? menuAlias = null;
+        var orderedImages = new List<string>();
+        string? defaultImage = null;
+        int? timeoutSeconds = null;
+        VentoyMenuMode? menuMode = null;
 
         var kind = CliCommandKind.Interactive;
         int startIndex = 0;
@@ -87,6 +112,49 @@ public static class CommandLineParser
                 kind = CliCommandKind.Update;
                 startIndex = 1;
                 break;
+            case "images":
+            case "image":
+            {
+                if (args.Length < 2)
+                {
+                    return Error("Missing subcommand for 'images'. Use: list, add, remove.", lang);
+                }
+                var sub = args[1].Trim().ToLowerInvariant();
+                kind = sub switch
+                {
+                    "list" or "ls" => CliCommandKind.ImagesList,
+                    "add" or "copy" => CliCommandKind.ImagesAdd,
+                    "remove" or "rm" or "delete" => CliCommandKind.ImagesRemove,
+                    _ => CliCommandKind.Error
+                };
+                if (kind == CliCommandKind.Error)
+                {
+                    return Error($"Unknown 'images' subcommand '{args[1]}'. Use: list, add, remove.", lang);
+                }
+                startIndex = 2;
+                break;
+            }
+            case "menu":
+            {
+                if (args.Length < 2)
+                {
+                    return Error("Missing subcommand for 'menu'. Use: show, order, alias.", lang);
+                }
+                var sub = args[1].Trim().ToLowerInvariant();
+                kind = sub switch
+                {
+                    "show" or "get" or "view" => CliCommandKind.MenuShow,
+                    "order" or "set" or "sort" => CliCommandKind.MenuOrder,
+                    "alias" or "rename" => CliCommandKind.MenuAlias,
+                    _ => CliCommandKind.Error
+                };
+                if (kind == CliCommandKind.Error)
+                {
+                    return Error($"Unknown 'menu' subcommand '{args[1]}'. Use: show, order, alias.", lang);
+                }
+                startIndex = 2;
+                break;
+            }
             default:
                 if (first.StartsWith('-'))
                 {
@@ -95,11 +163,7 @@ public static class CommandLineParser
                 }
                 else
                 {
-                    return new ParsedCommand
-                    {
-                        Kind = CliCommandKind.Error,
-                        ErrorMessage = $"Unknown command '{args[0]}'."
-                    };
+                    return Error($"Unknown command '{args[0]}'.", lang);
                 }
                 break;
         }
@@ -198,6 +262,63 @@ public static class CommandLineParser
                     label = NextValue() ?? "Ventoy";
                     break;
 
+                case "--file":
+                case "--source":
+                    sourceFile = NextValue();
+                    break;
+
+                case "--folder":
+                case "--dest":
+                    targetFolder = NextValue();
+                    break;
+
+                case "--image":
+                    imagePath = NextValue();
+                    break;
+
+                case "--alias":
+                    menuAlias = NextValue();
+                    break;
+
+                case "--images":
+                case "--order":
+                {
+                    var rawList = NextValue();
+                    if (!string.IsNullOrWhiteSpace(rawList))
+                    {
+                        foreach (var item in rawList.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                        {
+                            orderedImages.Add(VentoyImageFormats.NormalizeVentoyPath(item));
+                        }
+                    }
+                    break;
+                }
+
+                case "--default":
+                case "--default-image":
+                    defaultImage = NextValue();
+                    break;
+
+                case "--timeout":
+                {
+                    var tVal = NextValue();
+                    if (!int.TryParse(tVal, out var sec) || sec < 0)
+                    {
+                        return Error($"Invalid --timeout value '{tVal}'. Use a non-negative integer (seconds).", lang);
+                    }
+                    timeoutSeconds = sec;
+                    break;
+                }
+
+                case "--mode":
+                {
+                    var mVal = NextValue()?.ToLowerInvariant();
+                    if (mVal is "list" or "listview" or "0") menuMode = VentoyMenuMode.ListView;
+                    else if (mVal is "tree" or "treeview" or "1") menuMode = VentoyMenuMode.TreeView;
+                    else return Error($"Invalid --mode value '{mVal}'. Use 'list' or 'tree'.", lang);
+                    break;
+                }
+
                 case "--yes":
                 case "-y":
                     autoConfirm = true;
@@ -233,7 +354,15 @@ public static class CommandLineParser
             VolumeLabel = label,
             AutoConfirm = autoConfirm,
             DryRun = dryRun,
-            JsonOutput = jsonOutput
+            JsonOutput = jsonOutput,
+            SourceFilePath = sourceFile,
+            TargetSubFolder = targetFolder,
+            ImagePath = imagePath,
+            MenuAlias = menuAlias,
+            OrderedImages = orderedImages,
+            DefaultImage = defaultImage,
+            MenuTimeoutSeconds = timeoutSeconds,
+            MenuMode = menuMode
         };
     }
 

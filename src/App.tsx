@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import { HardDrive, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import {
   type AppLang,
+  type BootImageItem,
   type HostOs,
   type InstallConfig,
   type SimulatedUsbDrive,
+  type VentoyMenuConfig,
   getDriveLetter
 } from './types/ventoy';
 import { LATEST_VENTOY_VERSION, STRINGS, detectBrowserLanguage } from './data/localization';
@@ -14,6 +16,12 @@ import { SourceExplorer } from './components/SourceExplorer';
 import { RoadmapView } from './components/RoadmapView';
 
 type ActiveTab = 'console' | 'cli' | 'source' | 'roadmap';
+
+const DEFAULT_MENU_CONFIG: VentoyMenuConfig = {
+  defaultImage: null,
+  timeoutSec: 0,
+  menuMode: 'list'
+};
 
 const INITIAL_DRIVES: SimulatedUsbDrive[] = [
   {
@@ -26,7 +34,32 @@ const INITIAL_DRIVES: SimulatedUsbDrive[] = [
     isVentoyInstalled: true,
     ventoyVersion: '1.0.99',
     partitionStyle: 'MBR',
-    fileSystem: 'exFAT'
+    fileSystem: 'exFAT',
+    images: [
+      {
+        relativePath: '/Windows11_24H2_Spanish_x64.iso',
+        fileName: 'Windows11_24H2_Spanish_x64.iso',
+        sizeMb: 5540,
+        alias: 'Windows 11 24H2 (ES)'
+      },
+      {
+        relativePath: '/ISO/ubuntu-24.04.2-desktop-amd64.iso',
+        fileName: 'ubuntu-24.04.2-desktop-amd64.iso',
+        sizeMb: 6042,
+        alias: 'Ubuntu 24.04.2 LTS'
+      },
+      {
+        relativePath: '/HBCD_PE_x64.iso',
+        fileName: 'HBCD_PE_x64.iso',
+        sizeMb: 3120,
+        alias: "Hiren's BootCD PE"
+      }
+    ],
+    menuConfig: {
+      defaultImage: '/Windows11_24H2_Spanish_x64.iso',
+      timeoutSec: 10,
+      menuMode: 'list'
+    }
   },
   {
     id: 'usb-2',
@@ -36,7 +69,9 @@ const INITIAL_DRIVES: SimulatedUsbDrive[] = [
     name: 'Kingston DataTraveler 32GB',
     sizeGb: 32,
     isVentoyInstalled: false,
-    ventoyVersion: null
+    ventoyVersion: null,
+    images: [],
+    menuConfig: { ...DEFAULT_MENU_CONFIG }
   },
   {
     id: 'usb-3',
@@ -48,11 +83,35 @@ const INITIAL_DRIVES: SimulatedUsbDrive[] = [
     isVentoyInstalled: true,
     ventoyVersion: '1.0.97',
     partitionStyle: 'GPT',
-    fileSystem: 'exFAT'
+    fileSystem: 'exFAT',
+    images: [
+      {
+        relativePath: '/ISO/debian-12.9.0-amd64-netinst.iso',
+        fileName: 'debian-12.9.0-amd64-netinst.iso',
+        sizeMb: 648,
+        alias: 'Debian 12 Netinst'
+      },
+      {
+        relativePath: '/ISO/clonezilla-live-3.2.0-amd64.iso',
+        fileName: 'clonezilla-live-3.2.0-amd64.iso',
+        sizeMb: 412,
+        alias: 'Clonezilla Live'
+      }
+    ],
+    menuConfig: {
+      defaultImage: '/ISO/debian-12.9.0-amd64-netinst.iso',
+      timeoutSec: 0,
+      menuMode: 'list'
+    }
   }
 ];
 
-const EXTRA_USB_POOL: Omit<SimulatedUsbDrive, 'id' | 'winLetter' | 'winPhyDrive' | 'linuxPath'>[] = [
+const EXTRA_USB_POOL: {
+  name: string;
+  sizeGb: number;
+  isVentoyInstalled: boolean;
+  ventoyVersion: string | null;
+}[] = [
   { name: 'Corsair Flash Voyager 64GB', sizeGb: 64, isVentoyInstalled: false, ventoyVersion: null },
   { name: 'Lexar JumpDrive S80 128GB', sizeGb: 128, isVentoyInstalled: true, ventoyVersion: '1.0.96' },
   { name: 'Transcend JetFlash 790 32GB', sizeGb: 32, isVentoyInstalled: false, ventoyVersion: null }
@@ -87,7 +146,9 @@ export function App() {
       name: template.name,
       sizeGb: template.sizeGb,
       isVentoyInstalled: template.isVentoyInstalled,
-      ventoyVersion: template.ventoyVersion
+      ventoyVersion: template.ventoyVersion,
+      images: [],
+      menuConfig: { ...DEFAULT_MENU_CONFIG }
     };
 
     setDrives(prev => [...prev, newDrive]);
@@ -121,7 +182,9 @@ export function App() {
               isVentoyInstalled: true,
               ventoyVersion: LATEST_VENTOY_VERSION,
               partitionStyle: config.partitionStyle,
-              fileSystem: config.fileSystem
+              fileSystem: config.fileSystem,
+              images: [],
+              menuConfig: { ...DEFAULT_MENU_CONFIG }
             }
           : d
       )
@@ -134,6 +197,24 @@ export function App() {
       prev.map(d =>
         idSet.has(d.id)
           ? { ...d, isVentoyInstalled: true, ventoyVersion: LATEST_VENTOY_VERSION }
+          : d
+      )
+    );
+  };
+
+  const handleUpdateDriveImagesAndMenu = (
+    driveId: string,
+    images: BootImageItem[],
+    menuConfig: VentoyMenuConfig
+  ) => {
+    setDrives(prev =>
+      prev.map(d =>
+        d.id === driveId
+          ? {
+              ...d,
+              images,
+              menuConfig
+            }
           : d
       )
     );
@@ -208,11 +289,11 @@ export function App() {
             <div className="mt-3 space-y-4">
               <div>
                 <div className="mb-1.5 text-xs text-slate-400">{t.sidebarOsLabel}</div>
-                <div className="grid grid-cols-2 gap-1 rounded-md bg-[#0B1117] p-1 border border-[#1E2937]">
+                <div className="grid grid-cols-2 gap-1 rounded-md border border-[#1E2937] bg-[#0B1117] p-1">
                   <button
                     type="button"
                     onClick={() => setOs('windows')}
-                    className={`rounded px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                    className={`whitespace-nowrap rounded px-2.5 py-1.5 text-xs font-medium transition-colors ${
                       os === 'windows'
                         ? 'bg-[#1B2635] text-white'
                         : 'text-slate-400 hover:text-slate-200'
@@ -223,7 +304,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => setOs('linux')}
-                    className={`rounded px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                    className={`whitespace-nowrap rounded px-2.5 py-1.5 text-xs font-medium transition-colors ${
                       os === 'linux'
                         ? 'bg-[#1B2635] text-white'
                         : 'text-slate-400 hover:text-slate-200'
@@ -236,11 +317,11 @@ export function App() {
 
               <div>
                 <div className="mb-1.5 text-xs text-slate-400">{t.sidebarLangLabel}</div>
-                <div className="grid grid-cols-2 gap-1 rounded-md bg-[#0B1117] p-1 border border-[#1E2937]">
+                <div className="grid grid-cols-2 gap-1 rounded-md border border-[#1E2937] bg-[#0B1117] p-1">
                   <button
                     type="button"
                     onClick={() => setLang('es')}
-                    className={`rounded px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                    className={`whitespace-nowrap rounded px-2.5 py-1.5 text-xs font-medium transition-colors ${
                       lang === 'es'
                         ? 'bg-[#1B2635] text-white'
                         : 'text-slate-400 hover:text-slate-200'
@@ -251,7 +332,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => setLang('en')}
-                    className={`rounded px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                    className={`whitespace-nowrap rounded px-2.5 py-1.5 text-xs font-medium transition-colors ${
                       lang === 'en'
                         ? 'bg-[#1B2635] text-white'
                         : 'text-slate-400 hover:text-slate-200'
@@ -293,7 +374,7 @@ export function App() {
                           <span className="font-mono text-cyan-300">{getDriveLetter(drive, os)}</span>
                           <span className="truncate">{drive.name}</span>
                         </div>
-                        <div className="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-slate-400">
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 font-mono text-[11px] tabular-nums text-slate-400">
                           <span>{drive.sizeGb} GB</span>
                           <span>·</span>
                           <span className={drive.isVentoyInstalled ? 'text-emerald-400' : 'text-slate-500'}>
@@ -303,6 +384,14 @@ export function App() {
                                 ? 'Sin Ventoy'
                                 : 'No Ventoy'}
                           </span>
+                          {drive.isVentoyInstalled && (
+                            <>
+                              <span>·</span>
+                              <span className="text-slate-300">
+                                {drive.images.length} {drive.images.length === 1 ? 'ISO' : 'ISOs'}
+                              </span>
+                            </>
+                          )}
                         </div>
                       </div>
 
@@ -332,7 +421,7 @@ export function App() {
 
             <div className="mt-4 border-t border-[#1E2937] pt-3 text-[11px] leading-relaxed text-slate-500">
               {t.sidebarTip}
-              <div className="mt-1.5 font-mono text-slate-400">
+              <div className="mt-1.5 font-mono tabular-nums text-slate-400">
                 Ventoy: {installedCount} / {drives.length}
               </div>
             </div>
@@ -349,6 +438,7 @@ export function App() {
               hostDrives={drives}
               onDriveInstalled={handleDriveInstalled}
               onDrivesUpdated={handleDrivesUpdated}
+              onUpdateDriveImagesAndMenu={handleUpdateDriveImagesAndMenu}
               resetSignal={resetSignal}
             />
           )}
@@ -360,6 +450,7 @@ export function App() {
               hostDrives={drives}
               onDriveInstalled={handleDriveInstalled}
               onDrivesUpdated={handleDrivesUpdated}
+              onUpdateDriveImagesAndMenu={handleUpdateDriveImagesAndMenu}
             />
           )}
 

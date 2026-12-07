@@ -22,9 +22,10 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
 
             ui.RenderOption(1, loc.T("menu.main.install"));
             ui.RenderOption(2, loc.T("menu.main.update"));
-            ui.RenderOption(3, loc.T("menu.main.language"));
-            ui.RenderOption(4, loc.T("menu.main.help"));
-            ui.RenderOption(5, loc.T("menu.main.exit"));
+            ui.RenderOption(3, loc.T("menu.main.images"));
+            ui.RenderOption(4, loc.T("menu.main.language"));
+            ui.RenderOption(5, loc.T("menu.main.help"));
+            ui.RenderOption(6, loc.T("menu.main.exit"));
 
             var input = ui.ReadPrompt(loc.T("menu.prompt"));
             switch (input)
@@ -36,12 +37,15 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
                     await RunUpdateMenuAsync(ct);
                     break;
                 case "3":
-                    RunLanguageMenu();
+                    await RunImagesAndBootMenuAsync(ct);
                     break;
                 case "4":
-                    RunHelpScreen();
+                    RunLanguageMenu();
                     break;
                 case "5":
+                    RunHelpScreen();
+                    break;
+                case "6":
                     Console.WriteLine();
                     ui.WriteInfo(loc.T("menu.bye"));
                     return;
@@ -554,6 +558,425 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             ui.WaitForEnter();
             return Step7Result.Completed;
         }
+    }
+
+    // =========================================================================
+    // PHASE 2: Bootable Images (.iso/.wim/.img/.vhd/.vhdx/.efi) & Ventoy Boot Menu Order
+    // =========================================================================
+
+    private async Task RunImagesAndBootMenuAsync(CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+
+        while (true)
+        {
+            ui.RenderSectionHeader(loc.T("images.select_drive.header"));
+            var installedDrives = await orchestrator.GetInstalledDrivesAsync(ct);
+
+            if (installedDrives.Count == 0)
+            {
+                ui.WriteWarning(loc.T("drive.none_installed"));
+                Console.WriteLine();
+            }
+            else
+            {
+                Console.WriteLine($"  {loc.T("images.select_drive.hint")}");
+                Console.WriteLine();
+                var tag = loc.T("drive.installed_tag");
+                for (int i = 0; i < installedDrives.Count; i++)
+                {
+                    ui.RenderOption(i + 1, installedDrives[i].GetDisplayLabel(tag));
+                }
+                Console.WriteLine();
+            }
+
+            int refreshOption = installedDrives.Count + 1;
+            ui.RenderOption(refreshOption, loc.T("menu.refresh"), isSecondary: true);
+            ui.RenderBackOption(0);
+
+            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            if (raw == "0") return;
+
+            if (int.TryParse(raw, out var idx))
+            {
+                if (idx == refreshOption) continue;
+                if (idx >= 1 && idx <= installedDrives.Count)
+                {
+                    await RunDriveImageHubAsync(installedDrives[idx - 1], ct);
+                    continue;
+                }
+            }
+
+            ui.WriteError(loc.T("menu.invalid"));
+            await Task.Delay(800, ct);
+        }
+    }
+
+    private async Task RunDriveImageHubAsync(UsbDriveInfo drive, CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+
+        while (true)
+        {
+            ui.RenderSectionHeader(loc.T("images.hub.header", drive.DriveLetterOrMount));
+            ui.RenderOption(1, loc.T("images.hub.list"));
+            ui.RenderOption(2, loc.T("images.hub.add"));
+            ui.RenderOption(3, loc.T("images.hub.order"));
+            ui.RenderOption(4, loc.T("images.hub.remove"));
+            ui.RenderOption(5, loc.T("images.hub.json"));
+            ui.RenderBackOption(0);
+
+            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            switch (raw)
+            {
+                case "0":
+                    return;
+                case "1":
+                    await ShowDriveImagesScreenAsync(drive, ct);
+                    break;
+                case "2":
+                    await RunAddImageFlowAsync(drive, ct);
+                    break;
+                case "3":
+                    await RunBootMenuOrderEditorAsync(drive, ct);
+                    break;
+                case "4":
+                    await RunRemoveImageFlowAsync(drive, ct);
+                    break;
+                case "5":
+                    await ShowVentoyJsonPreviewScreenAsync(drive, ct);
+                    break;
+                default:
+                    ui.WriteError(loc.T("menu.invalid"));
+                    await Task.Delay(700, ct);
+                    break;
+            }
+        }
+    }
+
+    private async Task ShowDriveImagesScreenAsync(UsbDriveInfo drive, CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+        while (true)
+        {
+            ui.RenderSectionHeader(loc.T("images.list.header", drive.DriveLetterOrMount));
+            var images = await orchestrator.ListImagesAsync(drive, ct);
+
+            if (images.Count == 0)
+            {
+                ui.WriteWarning(loc.T("images.list.empty"));
+            }
+            else
+            {
+                var defTag = loc.T("images.list.default_tag");
+                foreach (var img in images)
+                {
+                    Console.Write("  ");
+                    ConsoleRenderer.WriteInline($"#{img.OrderIndex,-2} ", ConsoleColor.Cyan);
+                    ConsoleRenderer.WriteInline(img.DisplayName, ConsoleColor.White);
+                    ConsoleRenderer.WriteInline($"  [{img.FormattedSize}]", ConsoleColor.DarkGray);
+                    if (img.IsDefault)
+                    {
+                        ConsoleRenderer.WriteInline($"  ★ {defTag}", ConsoleColor.Green);
+                    }
+                    Console.WriteLine();
+                }
+            }
+
+            ui.RenderBackOption(0);
+            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            if (raw is "0" or "") return;
+        }
+    }
+
+    private async Task RunAddImageFlowAsync(UsbDriveInfo drive, CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+        ui.RenderSectionHeader(loc.T("images.add.header", drive.DriveLetterOrMount));
+        ui.RenderBackOption(0);
+
+        var filePath = ui.ReadPrompt(loc.T("images.add.path_prompt"));
+        if (string.IsNullOrWhiteSpace(filePath) || filePath == "0") return;
+
+        var subFolder = ui.ReadPrompt(loc.T("images.add.folder_prompt"));
+        if (subFolder == "0") return;
+
+        var alias = ui.ReadPrompt(loc.T("images.add.alias_prompt"));
+        if (alias == "0") return;
+
+        Console.WriteLine();
+        ui.WriteInfo(loc.T("images.add.running", drive.DriveLetterOrMount));
+        Console.WriteLine();
+
+        var progress = new Progress<OperationProgress>(ui.RenderProgressBar);
+        var result = await orchestrator.AddImageAsync(
+            drive,
+            filePath,
+            string.IsNullOrWhiteSpace(subFolder) ? null : subFolder,
+            string.IsNullOrWhiteSpace(alias) ? null : alias,
+            dryRun,
+            progress,
+            ct);
+
+        Console.WriteLine();
+        if (result.Success) ui.WriteSuccess(result.Message);
+        else ui.WriteError(result.Message);
+
+        ui.WaitForEnter();
+    }
+
+    private async Task RunBootMenuOrderEditorAsync(UsbDriveInfo drive, CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+        var images = (await orchestrator.ListImagesAsync(drive, ct)).ToList();
+        var config = await orchestrator.LoadBootMenuConfigAsync(drive, ct);
+
+        // Synchronize config.ImageOrder with all discovered images on the drive
+        var workingOrder = images.Select(i => i.RelativePath).ToList();
+        var dirty = false;
+
+        while (true)
+        {
+            ui.RenderSectionHeader(loc.T("menu_order.header", drive.DriveLetterOrMount));
+
+            var modeText = config.DefaultMenuMode == VentoyMenuMode.TreeView
+                ? loc.T("menu_order.mode_tree")
+                : loc.T("menu_order.mode_list");
+            var timeoutText = config.MenuTimeoutSeconds > 0
+                ? $"{config.MenuTimeoutSeconds}s"
+                : loc.T("menu_order.timeout_disabled");
+            var defaultText = string.IsNullOrWhiteSpace(config.DefaultImage)
+                ? loc.T("menu_order.default_first")
+                : config.DefaultImage;
+
+            ui.WriteInfo(loc.T("menu_order.settings_line", modeText, timeoutText, defaultText));
+            Console.WriteLine();
+
+            if (workingOrder.Count == 0)
+            {
+                ui.WriteWarning(loc.T("images.list.empty"));
+                ui.RenderBackOption(0);
+                var back = ui.ReadPrompt(loc.T("menu.prompt"));
+                if (back is "0" or "") return;
+                continue;
+            }
+
+            var defTag = loc.T("images.list.default_tag");
+            for (int i = 0; i < workingOrder.Count; i++)
+            {
+                var path = workingOrder[i];
+                var meta = images.FirstOrDefault(x => x.RelativePath.Equals(path, StringComparison.OrdinalIgnoreCase));
+                config.Aliases.TryGetValue(path, out var alias);
+                var isDef = !string.IsNullOrWhiteSpace(config.DefaultImage) &&
+                            config.DefaultImage.Equals(path, StringComparison.OrdinalIgnoreCase);
+
+                Console.Write("  ");
+                ConsoleRenderer.WriteInline($"#{i + 1,-2} ", ConsoleColor.Cyan);
+                ConsoleRenderer.WriteInline(string.IsNullOrWhiteSpace(alias) ? path : $"{alias} ({path})", ConsoleColor.White);
+                if (meta is not null)
+                {
+                    ConsoleRenderer.WriteInline($"  [{meta.FormattedSize}]", ConsoleColor.DarkGray);
+                }
+                if (isDef)
+                {
+                    ConsoleRenderer.WriteInline($"  ★ {defTag}", ConsoleColor.Green);
+                }
+                Console.WriteLine();
+            }
+
+            Console.WriteLine();
+            ui.RenderOption(1, loc.T("menu_order.action_up"));
+            ui.RenderOption(2, loc.T("menu_order.action_down"));
+            ui.RenderOption(3, loc.T("menu_order.action_top"));
+            ui.RenderOption(4, loc.T("menu_order.action_default"));
+            ui.RenderOption(5, loc.T("menu_order.action_alias"));
+            ui.RenderOption(6, loc.T("menu_order.action_timeout"));
+            ui.RenderOption(7, loc.T("menu_order.action_mode"));
+            ui.RenderOption(8, loc.T("menu_order.action_save") + (dirty ? " *" : string.Empty));
+            ui.RenderBackOption(0);
+
+            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            if (raw == "0") return;
+
+            switch (raw)
+            {
+                case "1": // Move up
+                {
+                    var idx = PromptImageIndex(workingOrder.Count);
+                    if (idx.HasValue && idx.Value > 0)
+                    {
+                        (workingOrder[idx.Value - 1], workingOrder[idx.Value]) = (workingOrder[idx.Value], workingOrder[idx.Value - 1]);
+                        dirty = true;
+                    }
+                    break;
+                }
+                case "2": // Move down
+                {
+                    var idx = PromptImageIndex(workingOrder.Count);
+                    if (idx.HasValue && idx.Value < workingOrder.Count - 1)
+                    {
+                        (workingOrder[idx.Value + 1], workingOrder[idx.Value]) = (workingOrder[idx.Value], workingOrder[idx.Value + 1]);
+                        dirty = true;
+                    }
+                    break;
+                }
+                case "3": // Move to top (#1)
+                {
+                    var idx = PromptImageIndex(workingOrder.Count);
+                    if (idx.HasValue && idx.Value > 0)
+                    {
+                        var item = workingOrder[idx.Value];
+                        workingOrder.RemoveAt(idx.Value);
+                        workingOrder.Insert(0, item);
+                        dirty = true;
+                    }
+                    break;
+                }
+                case "4": // Set default boot image
+                {
+                    var idx = PromptImageIndex(workingOrder.Count);
+                    if (idx.HasValue)
+                    {
+                        config.DefaultImage = workingOrder[idx.Value];
+                        dirty = true;
+                    }
+                    break;
+                }
+                case "5": // Edit alias
+                {
+                    var idx = PromptImageIndex(workingOrder.Count);
+                    if (idx.HasValue)
+                    {
+                        var targetPath = workingOrder[idx.Value];
+                        var newAlias = ui.ReadPrompt(loc.T("menu_order.alias_prompt", targetPath));
+                        if (string.IsNullOrWhiteSpace(newAlias))
+                        {
+                            config.Aliases.Remove(targetPath);
+                        }
+                        else
+                        {
+                            config.Aliases[targetPath] = newAlias.Trim();
+                        }
+                        dirty = true;
+                    }
+                    break;
+                }
+                case "6": // Timeout
+                {
+                    var secRaw = ui.ReadPrompt(loc.T("menu_order.timeout_prompt"));
+                    if (int.TryParse(secRaw, out var seconds) && seconds >= 0)
+                    {
+                        config.MenuTimeoutSeconds = seconds;
+                        dirty = true;
+                    }
+                    else
+                    {
+                        ui.WriteError(loc.T("menu.invalid"));
+                        await Task.Delay(700, ct);
+                    }
+                    break;
+                }
+                case "7": // Toggle ListView / TreeView
+                {
+                    config.DefaultMenuMode = config.DefaultMenuMode == VentoyMenuMode.ListView
+                        ? VentoyMenuMode.TreeView
+                        : VentoyMenuMode.ListView;
+                    dirty = true;
+                    break;
+                }
+                case "8": // Save to /ventoy/ventoy.json
+                {
+                    config.ImageOrder = [.. workingOrder];
+                    var res = await orchestrator.SaveBootMenuConfigAsync(drive, config, dryRun, ct);
+                    Console.WriteLine();
+                    if (res.Success)
+                    {
+                        dirty = false;
+                        ui.WriteSuccess(res.Message);
+                    }
+                    else
+                    {
+                        ui.WriteError(res.Message);
+                    }
+                    ui.WaitForEnter();
+                    break;
+                }
+                default:
+                    ui.WriteError(loc.T("menu.invalid"));
+                    await Task.Delay(700, ct);
+                    break;
+            }
+        }
+    }
+
+    private int? PromptImageIndex(int count)
+    {
+        var loc = orchestrator.Localization;
+        var raw = ui.ReadPrompt($"{loc.T("menu_order.pick_image")} (1-{count}, 0 = {loc.T("menu.back")})");
+        if (int.TryParse(raw, out var num) && num >= 1 && num <= count)
+        {
+            return num - 1;
+        }
+        return null;
+    }
+
+    private async Task RunRemoveImageFlowAsync(UsbDriveInfo drive, CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+        while (true)
+        {
+            ui.RenderSectionHeader(loc.T("images.remove.header", drive.DriveLetterOrMount));
+            var images = await orchestrator.ListImagesAsync(drive, ct);
+
+            if (images.Count == 0)
+            {
+                ui.WriteWarning(loc.T("images.list.empty"));
+                ui.RenderBackOption(0);
+                var back = ui.ReadPrompt(loc.T("menu.prompt"));
+                if (back is "0" or "") return;
+                continue;
+            }
+
+            for (int i = 0; i < images.Count; i++)
+            {
+                ui.RenderOption(i + 1, $"{images[i].RelativePath} ({images[i].FormattedSize})");
+            }
+            ui.RenderBackOption(0);
+
+            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            if (raw == "0") return;
+
+            if (int.TryParse(raw, out var idx) && idx >= 1 && idx <= images.Count)
+            {
+                var selected = images[idx - 1];
+                var confirm = ui.ReadYesNoOrBack(loc.T("images.remove.confirm", selected.RelativePath), defaultYes: false, allowBack: false);
+                if (confirm != true)
+                {
+                    ui.WriteWarning(loc.T("images.remove.cancelled"));
+                    ui.WaitForEnter();
+                    return;
+                }
+
+                var res = await orchestrator.RemoveImageAsync(drive, selected.RelativePath, dryRun, ct);
+                if (res.Success) ui.WriteSuccess(res.Message);
+                else ui.WriteError(res.Message);
+                ui.WaitForEnter();
+                return;
+            }
+
+            ui.WriteError(loc.T("menu.invalid"));
+            await Task.Delay(700, ct);
+        }
+    }
+
+    private async Task ShowVentoyJsonPreviewScreenAsync(UsbDriveInfo drive, CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+        ui.RenderSectionHeader(loc.T("menu_order.json_header", drive.DriveLetterOrMount));
+        var config = await orchestrator.LoadBootMenuConfigAsync(drive, ct);
+        Console.WriteLine(orchestrator.BuildVentoyJsonPreview(config));
+        ui.RenderBackOption(0);
+        ui.ReadPrompt(loc.T("menu.prompt"));
     }
 
     private static string FormatFileSystemName(FileSystemType fs) => fs switch

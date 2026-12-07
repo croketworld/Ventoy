@@ -2,6 +2,7 @@ export type HostOs = 'windows' | 'linux';
 export type AppLang = 'es' | 'en';
 export type PartitionStyle = 'MBR' | 'GPT';
 export type FileSystemType = 'exFAT' | 'NTFS' | 'FAT32' | 'UDF' | 'ext4' | 'ext3' | 'ext2' | 'Btrfs' | 'XFS';
+export type VentoyMenuMode = 'list' | 'tree';
 
 export interface ClusterOption {
   key: string;
@@ -29,6 +30,74 @@ export const CLUSTER_OPTIONS: ClusterOption[] = [
   { key: '32mb', labelEs: '32 MB', labelEn: '32 MB', bytes: 32 * 1024 * 1024 }
 ];
 
+export const SUPPORTED_IMAGE_EXTENSIONS = ['.iso', '.wim', '.img', '.vhd', '.vhdx', '.efi'] as const;
+
+export interface BootImageItem {
+  relativePath: string;
+  fileName: string;
+  sizeMb: number;
+  alias?: string;
+}
+
+export interface VentoyMenuConfig {
+  defaultImage: string | null;
+  timeoutSec: number;
+  menuMode: VentoyMenuMode;
+}
+
+export interface SampleLocalImage {
+  fileName: string;
+  winPath: string;
+  linuxPath: string;
+  sizeMb: number;
+  suggestedAlias: string;
+}
+
+export const SAMPLE_LOCAL_IMAGES: SampleLocalImage[] = [
+  {
+    fileName: 'Windows11_24H2_Spanish_x64.iso',
+    winPath: 'C:\\ISOs\\Windows11_24H2_Spanish_x64.iso',
+    linuxPath: '/home/user/ISOs/Windows11_24H2_Spanish_x64.iso',
+    sizeMb: 5540,
+    suggestedAlias: 'Windows 11 24H2 (ES)'
+  },
+  {
+    fileName: 'ubuntu-24.04.2-desktop-amd64.iso',
+    winPath: 'C:\\ISOs\\ubuntu-24.04.2-desktop-amd64.iso',
+    linuxPath: '/home/user/ISOs/ubuntu-24.04.2-desktop-amd64.iso',
+    sizeMb: 6042,
+    suggestedAlias: 'Ubuntu 24.04.2 LTS'
+  },
+  {
+    fileName: 'debian-12.9.0-amd64-netinst.iso',
+    winPath: 'C:\\ISOs\\debian-12.9.0-amd64-netinst.iso',
+    linuxPath: '/home/user/ISOs/debian-12.9.0-amd64-netinst.iso',
+    sizeMb: 648,
+    suggestedAlias: 'Debian 12 Netinst'
+  },
+  {
+    fileName: 'clonezilla-live-3.2.0-amd64.iso',
+    winPath: 'C:\\ISOs\\clonezilla-live-3.2.0-amd64.iso',
+    linuxPath: '/home/user/ISOs/clonezilla-live-3.2.0-amd64.iso',
+    sizeMb: 412,
+    suggestedAlias: 'Clonezilla Live'
+  },
+  {
+    fileName: 'HBCD_PE_x64.iso',
+    winPath: 'C:\\ISOs\\HBCD_PE_x64.iso',
+    linuxPath: '/home/user/ISOs/HBCD_PE_x64.iso',
+    sizeMb: 3120,
+    suggestedAlias: "Hiren's BootCD PE"
+  },
+  {
+    fileName: 'WinPE_Rescue_x64.wim',
+    winPath: 'C:\\ISOs\\WinPE_Rescue_x64.wim',
+    linuxPath: '/home/user/ISOs/WinPE_Rescue_x64.wim',
+    sizeMb: 485,
+    suggestedAlias: 'WinPE Rescue Tools'
+  }
+];
+
 export interface SimulatedUsbDrive {
   id: string;
   winLetter: string;
@@ -40,6 +109,8 @@ export interface SimulatedUsbDrive {
   ventoyVersion: string | null;
   partitionStyle?: PartitionStyle;
   fileSystem?: FileSystemType;
+  images: BootImageItem[];
+  menuConfig: VentoyMenuConfig;
 }
 
 export interface InstallConfig {
@@ -60,6 +131,61 @@ export function getAvailableFileSystems(os: HostOs): FileSystemType[] {
     return ['exFAT', 'NTFS', 'FAT32', 'UDF'];
   }
   return ['exFAT', 'NTFS', 'FAT32', 'UDF', 'ext4', 'ext3', 'ext2', 'Btrfs', 'XFS'];
+}
+
+export function isSupportedImageFile(filePath: string): boolean {
+  const clean = filePath.trim().replace(/^["']|["']$/g, '').toLowerCase();
+  return SUPPORTED_IMAGE_EXTENSIONS.some(ext => clean.endsWith(ext));
+}
+
+export function normalizeVentoyPath(rawPath: string): string {
+  let clean = rawPath.trim().replace(/\\/g, '/').replace(/\/+/g, '/');
+  if (!clean.startsWith('/')) clean = '/' + clean;
+  return clean;
+}
+
+export function extractFileName(rawPath: string): string {
+  const clean = rawPath.trim().replace(/^["']|["']$/g, '').replace(/\\/g, '/');
+  const parts = clean.split('/').filter(Boolean);
+  return parts[parts.length - 1] ?? clean;
+}
+
+export function formatImageSizeMb(sizeMb: number): string {
+  if (sizeMb >= 1024) {
+    return `${(sizeMb / 1024).toFixed(2)} GB`;
+  }
+  return `${Math.round(sizeMb)} MB`;
+}
+
+export function buildVentoyJsonPreview(drive: SimulatedUsbDrive): string {
+  const control: Record<string, string>[] = [
+    { VTOY_DEFAULT_MENU_MODE: drive.menuConfig.menuMode === 'tree' ? '1' : '0' }
+  ];
+  if (drive.menuConfig.defaultImage) {
+    control.push({ VTOY_DEFAULT_IMAGE: normalizeVentoyPath(drive.menuConfig.defaultImage) });
+  }
+  if (drive.menuConfig.timeoutSec > 0) {
+    control.push({ VTOY_MENU_TIMEOUT: String(drive.menuConfig.timeoutSec) });
+  }
+
+  const root: Record<string, unknown> = { control };
+
+  if (drive.images.length > 0) {
+    root.image_list = drive.images.map(img => normalizeVentoyPath(img.relativePath));
+  }
+
+  const aliases = drive.images
+    .filter(img => img.alias && img.alias.trim().length > 0)
+    .map(img => ({
+      image: normalizeVentoyPath(img.relativePath),
+      alias: img.alias!.trim()
+    }));
+
+  if (aliases.length > 0) {
+    root.menu_alias = aliases;
+  }
+
+  return JSON.stringify(root, null, 2);
 }
 
 export function parseReservedSpaceToMb(raw: string): number | null {

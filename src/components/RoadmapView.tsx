@@ -20,21 +20,21 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({ lang }) => {
     },
     {
       num: '02',
-      status: isEs ? 'Siguiente fase' : 'Next phase',
-      statusTone: 'text-cyan-400',
-      title: isEs ? 'Gestor de imágenes ISO y orden de arranque' : 'ISO Image Manager & Boot Order Menu',
+      status: isEs ? 'Implementada' : 'Implemented',
+      statusTone: 'text-emerald-400',
+      title: isEs ? 'Gestor de imágenes ISO y orden de carga del menú de Ventoy' : 'ISO Image Manager & Ventoy Boot Menu Load Order',
       desc: isEs
-        ? 'Copia de imágenes ISO/WIM/IMG/VHD al pendrive con verificación SHA-256 y configuración visual/CLI de ventoy.json (menu_alias, orden de carga, temas y persistencia).'
-        : 'Copy ISO/WIM/IMG/VHD images onto the USB drive with SHA-256 verification and manage ventoy.json boot order, menu aliases, themes, and persistence.'
+        ? 'Copia en streaming de imágenes arrancables (.iso, .wim, .img, .vhd, .vhdx, .efi) con barra de progreso a color y velocidad en MB/s, eliminación segura y editor completo de /ventoy/ventoy.json (image_list para orden exacto de carga, menu_alias, VTOY_DEFAULT_IMAGE, VTOY_MENU_TIMEOUT y ListView/TreeView) preservando plugins previos, tanto en menú interactivo como vía CLI.'
+        : 'Streaming copy of bootable images (.iso, .wim, .img, .vhd, .vhdx, .efi) with colored progress bar and MB/s speed, safe removal, and full /ventoy/ventoy.json editor (image_list exact load order, menu_alias, VTOY_DEFAULT_IMAGE, VTOY_MENU_TIMEOUT, and ListView/TreeView) preserving existing plugins across both interactive console and CLI.'
     },
     {
       num: '03',
-      status: isEs ? 'Planificada' : 'Planned',
-      statusTone: 'text-slate-400',
+      status: isEs ? 'Siguiente fase' : 'Next phase',
+      statusTone: 'text-cyan-400',
       title: isEs ? 'Aplicación de escritorio WinForms sobre la CLI' : 'WinForms Desktop UI Driving the CLI',
       desc: isEs
-        ? 'Interfaz gráfica limpia y moderna en Windows que invoca ventoy2026.exe con --json y --json-progress (ya implementados en la Fase 1) para mantener una única fuente de verdad.'
-        : 'Clean Windows desktop UI invoking ventoy2026.exe via --json and --json-progress (already wired in Phase 1) to keep a single authoritative backend.'
+        ? 'Interfaz gráfica limpia y moderna en Windows que invoca ventoy2026.exe con --json y --json-progress (ya implementados en Fases 1 y 2) para mantener una única fuente de verdad.'
+        : 'Clean Windows desktop UI invoking ventoy2026.exe via --json and --json-progress (already wired in Phases 1 & 2) to keep a single authoritative backend.'
     },
     {
       num: '04',

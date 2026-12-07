@@ -93,6 +93,10 @@ public sealed class WindowsDriveDetector : IDriveDetector
                         ? PartitionStyle.Mbr
                         : null;
 
+                var mountPoint = letter.Length == 2 && letter[1] == ':'
+                    ? $"{letter}\\"
+                    : null;
+
                 list.Add(new UsbDriveInfo
                 {
                     DevicePath = $@"\\.\PhysicalDrive{num}",
@@ -100,6 +104,7 @@ public sealed class WindowsDriveDetector : IDriveDetector
                     DriveLetterOrMount = letter,
                     Name = name.Trim(),
                     VolumeLabel = string.IsNullOrWhiteSpace(label) ? null : label.Trim(),
+                    DataPartitionMountPoint = mountPoint,
                     SizeBytes = size,
                     IsVentoyInstalled = isVentoy,
                     InstalledVentoyVersion = isVentoy ? "Ventoy" : null,

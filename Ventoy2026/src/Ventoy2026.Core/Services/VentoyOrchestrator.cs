@@ -14,15 +14,18 @@ public sealed class VentoyOrchestrator
     public LocalizationService Localization { get; }
     public IDriveDetector DriveDetector { get; }
     public IVentoyBackend Backend { get; }
+    public IVentoyImageManager ImageManager { get; }
 
     public VentoyOrchestrator(
         LocalizationService? localization = null,
         IDriveDetector? driveDetector = null,
-        IVentoyBackend? backend = null)
+        IVentoyBackend? backend = null,
+        IVentoyImageManager? imageManager = null)
     {
         Localization = localization ?? new LocalizationService();
         DriveDetector = driveDetector ?? CreatePlatformDetector();
         Backend = backend ?? new ExistingVentoyBackend(Localization);
+        ImageManager = imageManager ?? new VentoyImageManager(Localization);
     }
 
     public static IDriveDetector CreatePlatformDetector() =>
@@ -54,4 +57,41 @@ public sealed class VentoyOrchestrator
         IProgress<OperationProgress>? progress = null,
         CancellationToken ct = default) =>
         Backend.UpdateAsync(drive, dryRun, progress, ct);
+
+    public Task<IReadOnlyList<BootImageInfo>> ListImagesAsync(
+        UsbDriveInfo drive,
+        CancellationToken ct = default) =>
+        ImageManager.ListImagesAsync(drive, ct);
+
+    public Task<OperationResult> AddImageAsync(
+        UsbDriveInfo drive,
+        string sourceFilePath,
+        string? targetSubFolder = null,
+        string? alias = null,
+        bool dryRun = false,
+        IProgress<OperationProgress>? progress = null,
+        CancellationToken ct = default) =>
+        ImageManager.AddImageAsync(drive, sourceFilePath, targetSubFolder, alias, dryRun, progress, ct);
+
+    public Task<OperationResult> RemoveImageAsync(
+        UsbDriveInfo drive,
+        string relativeImagePath,
+        bool dryRun = false,
+        CancellationToken ct = default) =>
+        ImageManager.RemoveImageAsync(drive, relativeImagePath, dryRun, ct);
+
+    public Task<VentoyBootMenuConfig> LoadBootMenuConfigAsync(
+        UsbDriveInfo drive,
+        CancellationToken ct = default) =>
+        ImageManager.LoadBootMenuConfigAsync(drive, ct);
+
+    public Task<OperationResult> SaveBootMenuConfigAsync(
+        UsbDriveInfo drive,
+        VentoyBootMenuConfig config,
+        bool dryRun = false,
+        CancellationToken ct = default) =>
+        ImageManager.SaveBootMenuConfigAsync(drive, config, dryRun, ct);
+
+    public string BuildVentoyJsonPreview(VentoyBootMenuConfig config) =>
+        ImageManager.BuildVentoyJsonPreview(config);
 }

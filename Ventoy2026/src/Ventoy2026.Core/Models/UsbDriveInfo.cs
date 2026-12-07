@@ -33,6 +33,12 @@ public sealed record UsbDriveInfo
     public string? VolumeLabel { get; init; }
 
     /// <summary>
+    /// Mounted filesystem root of Partition 1 (e.g., "E:\\" on Windows or "/media/user/Ventoy" on Linux),
+    /// used in Phase 2+ to copy bootable images and manage /ventoy/ventoy.json.
+    /// </summary>
+    public string? DataPartitionMountPoint { get; init; }
+
+    /// <summary>
     /// Total capacity in bytes.
     /// </summary>
     public long SizeBytes { get; init; }

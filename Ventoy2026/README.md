@@ -1,35 +1,51 @@
-# Ventoy 2026 by CroketWorld (.NET 11)
+<p align="center">
+  <img src="src/Ventoy2026.Cli/Assets/Logo.png" alt="Ventoy 2026 by CroketWorld" width="128" />
+</p>
 
-**URL:** https://croket.tech  
-**Target:** .NET 11 (`net11.0`) — Cross-platform Console Application (Windows & Linux)
+<h1 align="center">Ventoy 2026 by CroketWorld</h1>
 
-## Phase 1 (Implemented)
-- Automatic OS language detection (**Español** / **English**) with interactive switcher and `--lang es|en` flag.
-- Dual execution mode: interactive console wizard (no arguments) or full CLI parameters (ready for scripting and Phase 3 WinForms integration via `--json` / `--json-progress`).
-- Main menu: **1. Instalar**, **2. Actualizar**, **3. Idioma**, **4. Ayuda**, **5. Salir**.
-- Safe delegation to the native Ventoy engine (`INSTALL/Ventoy2Disk.exe` on Windows, `INSTALL/Ventoy2Disk.sh` + native Linux `mkfs.*` on Linux) plus `--dry-run` simulation mode.
-- Full 7-step Install wizard with live drive refresh, MBR/GPT (default MBR), exFAT/NTFS/FAT32/UDF (+ Linux native filesystems), 16 cluster sizes (`Default` through `32 MB`), reserved end-of-disk space (`1gb`, `512mb`), 4KB alignment (default Yes), double `Y/N` confirmation, back navigation on every subscreen, and colored progress bar.
-- Update menu showing only Ventoy-installed drives, with conditional **"Actualizar todos" / "Update all"** when 2 or more installed drives are connected.
+<p align="center">
+  <a href="https://croket.tech">https://croket.tech</a> · <strong>.NET 11 (<code>net11.0</code>)</strong> · Windows &amp; Linux
+</p>
 
-## Build & Run (.NET 11 SDK)
+---
+
+Solución `.NET 11` multiplataforma que moderniza la experiencia de consola y línea de comandos de **Ventoy** delegando de forma segura las operaciones de bajo nivel en el motor nativo (`../INSTALL/Ventoy2Disk.exe` y `../INSTALL/Ventoy2Disk.sh`).
+
+## Estado actual de fases
+
+- **Fase 1 (Completada):** Menú interactivo bilingüe (ES/EN automático), detección de pendrives USB en Windows y Linux, asistente de instalación en 7 pasos (refresco de lista, MBR/GPT por defecto MBR, exFAT/NTFS/FAT32/UDF + sistemas Linux, 16 tamaños de cluster, reserva de espacio `1gb`/`512mb`, alineación 4KB por defecto Sí, resumen y doble confirmación `Y/N`), actualización individual y `"Actualizar todos"` (cuando hay >1 pendrive con Ventoy), botón de volver atrás en todas las subpantallas y barra de progreso a color.
+- **Fase 2 (Completada):** Copia en streaming de imágenes arrancables (`.iso`, `.wim`, `.img`, `.vhd`, `.vhdx`, `.efi`) con velocidad en MB/s y barra de progreso a color, eliminación segura y configuración completa del **orden de carga del menú de Ventoy** en `/ventoy/ventoy.json` (`image_list`, `menu_alias`, `VTOY_DEFAULT_IMAGE`, `VTOY_MENU_TIMEOUT` y `VTOY_DEFAULT_MENU_MODE`) preservando plugins previos.
+- **Fase 3 (Próxima):** Aplicación de escritorio **WinForms** invocando `ventoy2026.exe` mediante `--json` y `--json-progress`.
+- **Fase 4 (Planificada):** Configuración guiada de **instalaciones desatendidas** (`auto_install` en `ventoy.json`).
+
+## Compilar y ejecutar
+
 ```bash
-cd Ventoy2026
-dotnet build Ventoy2026.sln -c Release
-
-# Launch interactive console menu
+dotnet build Ventoy2026.sln
 dotnet run --project src/Ventoy2026.Cli
-
-# Safe dry-run simulation
-dotnet run --project src/Ventoy2026.Cli -- --dry-run
-
-# CLI mode examples
-dotnet run --project src/Ventoy2026.Cli -- list
-dotnet run --project src/Ventoy2026.Cli -- install --drive E: --partition gpt --fs exfat --cluster 64kb --reserve 1gb --align4k true
-dotnet run --project src/Ventoy2026.Cli -- update --all --yes
 ```
 
-## Roadmap
-- **Phase 1 (Current):** Cross-platform .NET 11 Console App (Install, Update, Update All, Language, Help, CLI args).
-- **Phase 2:** ISO/WIM/IMG file copy manager and Ventoy boot-order menu configuration (`ventoy.json`).
-- **Phase 3:** Windows WinForms desktop UI driving `ventoy2026` CLI via `--json-progress`.
-- **Phase 4:** Unattended OS installation profile builder (Windows `autounattend.xml`, Linux cloud-init/preseed/kickstart).
+Icono incrustado en el ejecutable de Windows: `src/Ventoy2026.Cli/Assets/Logo.ico` (y recurso visual `src/Ventoy2026.Cli/Assets/Logo.png`).
+
+## Comandos CLI principales
+
+```bash
+# Descubrimiento de pendrives
+ventoy2026 list [--installed-only] [--json]
+
+# Instalación y actualización
+ventoy2026 install --drive E: --partition mbr --fs exfat --cluster 64kb --reserve 1gb --align4k true
+ventoy2026 update --drive E:
+ventoy2026 update --all --yes
+
+# Fase 2: Imágenes arrancables
+ventoy2026 images list --drive E: [--json]
+ventoy2026 images add --drive E: --file C:\ISOs\ubuntu-24.04.iso --folder ISO --alias "Ubuntu 24.04 LTS" [--json-progress]
+ventoy2026 images remove --drive E: --image /ISO/ubuntu-24.04.iso --yes
+
+# Fase 2: Orden de carga y menú de Ventoy (/ventoy/ventoy.json)
+ventoy2026 menu show --drive E: [--json]
+ventoy2026 menu order --drive E: --images "/Windows11_24H2.iso,/ISO/ubuntu-24.04.iso" --default "/Windows11_24H2.iso" --timeout 10 --mode list
+ventoy2026 menu alias --drive E: --image /ISO/ubuntu-24.04.iso --alias "Ubuntu 24.04 LTS"
+```

@@ -88,6 +88,7 @@ public sealed class LinuxDriveDetector : IDriveDetector
                 var ptType = dev.TryGetProperty("pttype", out var pt) ? pt.GetString() : null;
 
                 string? dataLabel = null;
+                string? dataMountPoint = null;
                 bool isVentoy = false;
 
                 if (dev.TryGetProperty("children", out var children) && children.ValueKind == JsonValueKind.Array)
@@ -95,6 +96,7 @@ public sealed class LinuxDriveDetector : IDriveDetector
                     foreach (var child in children.EnumerateArray())
                     {
                         var childLabel = child.TryGetProperty("label", out var cl) ? cl.GetString() : null;
+                        var childMount = child.TryGetProperty("mountpoint", out var cm) ? cm.GetString() : null;
                         var childSize = child.TryGetProperty("size", out var cs) && cs.ValueKind == JsonValueKind.Number
                             ? cs.GetInt64()
                             : 0;
@@ -104,9 +106,16 @@ public sealed class LinuxDriveDetector : IDriveDetector
                         {
                             isVentoy = true;
                         }
-                        else if (string.IsNullOrWhiteSpace(dataLabel) && !string.IsNullOrWhiteSpace(childLabel))
+                        else
                         {
-                            dataLabel = childLabel.Trim();
+                            if (string.IsNullOrWhiteSpace(dataLabel) && !string.IsNullOrWhiteSpace(childLabel))
+                            {
+                                dataLabel = childLabel.Trim();
+                            }
+                            if (string.IsNullOrWhiteSpace(dataMountPoint) && !string.IsNullOrWhiteSpace(childMount))
+                            {
+                                dataMountPoint = childMount.Trim();
+                            }
                         }
                     }
                 }
@@ -124,6 +133,7 @@ public sealed class LinuxDriveDetector : IDriveDetector
                     DriveLetterOrMount = path,
                     Name = string.IsNullOrWhiteSpace(model) ? "USB Storage Device" : model,
                     VolumeLabel = dataLabel,
+                    DataPartitionMountPoint = dataMountPoint,
                     SizeBytes = size,
                     IsVentoyInstalled = isVentoy,
                     InstalledVentoyVersion = isVentoy ? "Ventoy" : null,

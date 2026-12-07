@@ -8,17 +8,36 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>preview</LangVersion>
+    <AnalysisLevel>latest-all</AnalysisLevel>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>Ventoy2026.Desktop</AssemblyName>
     <RootNamespace>Ventoy2026.WinForms</RootNamespace>
     <Product>Ventoy 2026 by CroketWorld</Product>
     <Company>CroketWorld</Company>
-    <Version>3.0.0</Version>
+    <Version>8.0.0</Version>
     <Authors>CroketWorld</Authors>
-    <Description>Ventoy 2026 WinForms desktop UI driving ventoy2026.exe via CLI arguments (.NET 11).</Description>
+    <Description>Ventoy 2026 WinForms desktop UI driving ventoy2026.exe via CLI arguments (.NET 11, strict standards, Designer + SOLID partials).</Description>
     <ApplicationIcon>..\Ventoy2026.Cli\Assets\Logo.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationDefaultFont>Segoe UI, 9.5pt</ApplicationDefaultFont>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Update="Forms\MainForm.Designer.cs">
+      <DependentUpon>MainForm.cs</DependentUpon>
+    </Compile>
+    <Compile Update="Forms\MainForm.*.cs">
+      <DependentUpon>MainForm.cs</DependentUpon>
+    </Compile>
+    <Compile Update="Forms\ScriptPreviewForm.Designer.cs">
+      <DependentUpon>ScriptPreviewForm.cs</DependentUpon>
+    </Compile>
+    <Compile Update="Forms\AliasPromptForm.Designer.cs">
+      <DependentUpon>AliasPromptForm.cs</DependentUpon>
+    </Compile>
+  </ItemGroup>
 
   <ItemGroup>
     <Content Include="..\Ventoy2026.Cli\Assets\Logo.ico" Link="Assets\Logo.ico" CopyToOutputDirectory="PreserveNewest" />

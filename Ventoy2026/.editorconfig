@@ -1,0 +1,26 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 4
+
+[*.cs]
+# Strict code quality & SOLID conventions
+dotnet_analyzer_diagnostic.category-Reliability.severity = error
+dotnet_analyzer_diagnostic.category-Security.severity = error
+dotnet_analyzer_diagnostic.category-Design.severity = warning
+
+# Pragmatic rules for cross-platform CLI & WinForms desktop apps
+dotnet_diagnostic.CA1014.severity = none   # Mark assemblies with CLSCompliant
+dotnet_diagnostic.CA1303.severity = none   # Do not pass literals as localized parameters (custom LocalizationService used)
+dotnet_diagnostic.CA1515.severity = none   # Public types in executables used by unit tests
+dotnet_diagnostic.CA1707.severity = none   # Underscores in xUnit test method names
+dotnet_diagnostic.CA1848.severity = none   # LoggerMessage delegates (console/WinForms app)
+dotnet_diagnostic.CA2007.severity = none   # ConfigureAwait(false) breaks WinForms UI synchronization context
+
+[*.Designer.cs]
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none

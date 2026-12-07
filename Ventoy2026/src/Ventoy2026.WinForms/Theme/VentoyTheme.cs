@@ -23,6 +23,7 @@ public static class VentoyTheme
     public static readonly Font TitleFont = new("Segoe UI", 12.5f, FontStyle.Bold);
     public static readonly Font SectionFont = new("Segoe UI", 10.5f, FontStyle.Bold);
     public static readonly Font BodyFont = new("Segoe UI", 9.5f, FontStyle.Regular);
+    public static readonly Font BoldBodyFont = new("Segoe UI", 9.5f, FontStyle.Bold);
     public static readonly Font MonoFont = new("Consolas", 9f, FontStyle.Regular);
 
     public static Button CreatePrimaryButton(string text)
@@ -33,7 +34,7 @@ public static class VentoyTheme
             FlatStyle = FlatStyle.Flat,
             BackColor = AccentCyan,
             ForeColor = Color.FromArgb(8, 15, 23),
-            Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+            Font = BoldBodyFont,
             Height = 36,
             AutoSize = true,
             Padding = new Padding(14, 0, 14, 0),
@@ -131,6 +132,7 @@ public sealed class ColoredProgressBar : Control
 
     protected override void OnPaint(PaintEventArgs e)
     {
+        ArgumentNullException.ThrowIfNull(e);
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
 

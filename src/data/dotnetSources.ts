@@ -1,5 +1,7 @@
 import rootReadmeRaw from '../../README.md?raw';
 import slnRaw from '../../Ventoy2026/Ventoy2026.sln?raw';
+import directoryBuildPropsRaw from '../../Ventoy2026/Directory.Build.props?raw';
+import editorConfigRaw from '../../Ventoy2026/.editorconfig?raw';
 import readmeRaw from '../../Ventoy2026/README.md?raw';
 import coreCsprojRaw from '../../Ventoy2026/src/Ventoy2026.Core/Ventoy2026.Core.csproj?raw';
 import usbDriveModelRaw from '../../Ventoy2026/src/Ventoy2026.Core/Models/UsbDriveInfo.cs?raw';
@@ -29,6 +31,18 @@ import winformsProgramRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Program
 import winformsCliClientRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Services/VentoyCliClient.cs?raw';
 import winformsThemeRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Theme/VentoyTheme.cs?raw';
 import winformsMainFormRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Forms/MainForm.cs?raw';
+import winformsMainFormDesignerRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Forms/MainForm.Designer.cs?raw';
+import winformsMainFormLocRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Forms/MainForm.Localization.cs?raw';
+import winformsMainFormInstallRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Forms/MainForm.Install.cs?raw';
+import winformsMainFormUpdateRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Forms/MainForm.Update.cs?raw';
+import winformsMainFormImagesRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Forms/MainForm.Images.cs?raw';
+import winformsMainFormUnattendedRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Forms/MainForm.Unattended.cs?raw';
+import winformsMainFormCatalogRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Forms/MainForm.CatalogAndLanguages.cs?raw';
+import winformsMainFormHelpRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Forms/MainForm.Help.cs?raw';
+import winformsScriptPreviewRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Forms/ScriptPreviewForm.cs?raw';
+import winformsScriptPreviewDesignerRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Forms/ScriptPreviewForm.Designer.cs?raw';
+import winformsAliasPromptRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Forms/AliasPromptForm.cs?raw';
+import winformsAliasPromptDesignerRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Forms/AliasPromptForm.Designer.cs?raw';
 import isoCatalogModelsRaw from '../../Ventoy2026/src/Ventoy2026.Core/Models/IsoCatalogModels.cs?raw';
 import isoCatalogServiceRaw from '../../Ventoy2026/src/Ventoy2026.Core/Services/IsoCatalogService.cs?raw';
 import translationPackRaw from '../../Ventoy2026/src/Ventoy2026.Core/Localization/TranslationPack.cs?raw';
@@ -55,6 +69,8 @@ export interface SourceFileEntry {
 export const DOTNET_SOURCE_FILES: SourceFileEntry[] = [
   { path: 'README.md', group: 'Solution', content: rootReadmeRaw },
   { path: 'Ventoy2026/Ventoy2026.sln', group: 'Solution', content: slnRaw },
+  { path: 'Ventoy2026/Directory.Build.props', group: 'Solution', content: directoryBuildPropsRaw },
+  { path: 'Ventoy2026/.editorconfig', group: 'Solution', content: editorConfigRaw },
   { path: 'Ventoy2026/README.md', group: 'Solution', content: readmeRaw },
   { path: 'Ventoy2026/tests/Ventoy2026.Tests/Ventoy2026.Tests.csproj', group: 'Ventoy2026.Tests', content: testsCsprojRaw },
   { path: 'Ventoy2026/tests/Ventoy2026.Tests/InstallOptionsAndBackendTests.cs', group: 'Ventoy2026.Tests', content: installBackendTestsRaw },
@@ -73,6 +89,18 @@ export const DOTNET_SOURCE_FILES: SourceFileEntry[] = [
   { path: 'Ventoy2026/src/Ventoy2026.WinForms/Program.cs', group: 'Ventoy2026.WinForms', content: winformsProgramRaw },
   { path: 'Ventoy2026/src/Ventoy2026.WinForms/Services/VentoyCliClient.cs', group: 'Ventoy2026.WinForms', content: winformsCliClientRaw },
   { path: 'Ventoy2026/src/Ventoy2026.WinForms/Forms/MainForm.cs', group: 'Ventoy2026.WinForms', content: winformsMainFormRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.WinForms/Forms/MainForm.Designer.cs', group: 'Ventoy2026.WinForms', content: winformsMainFormDesignerRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.WinForms/Forms/MainForm.Localization.cs', group: 'Ventoy2026.WinForms', content: winformsMainFormLocRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.WinForms/Forms/MainForm.Install.cs', group: 'Ventoy2026.WinForms', content: winformsMainFormInstallRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.WinForms/Forms/MainForm.Update.cs', group: 'Ventoy2026.WinForms', content: winformsMainFormUpdateRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.WinForms/Forms/MainForm.Images.cs', group: 'Ventoy2026.WinForms', content: winformsMainFormImagesRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.WinForms/Forms/MainForm.Unattended.cs', group: 'Ventoy2026.WinForms', content: winformsMainFormUnattendedRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.WinForms/Forms/MainForm.CatalogAndLanguages.cs', group: 'Ventoy2026.WinForms', content: winformsMainFormCatalogRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.WinForms/Forms/MainForm.Help.cs', group: 'Ventoy2026.WinForms', content: winformsMainFormHelpRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.WinForms/Forms/ScriptPreviewForm.cs', group: 'Ventoy2026.WinForms', content: winformsScriptPreviewRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.WinForms/Forms/ScriptPreviewForm.Designer.cs', group: 'Ventoy2026.WinForms', content: winformsScriptPreviewDesignerRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.WinForms/Forms/AliasPromptForm.cs', group: 'Ventoy2026.WinForms', content: winformsAliasPromptRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.WinForms/Forms/AliasPromptForm.Designer.cs', group: 'Ventoy2026.WinForms', content: winformsAliasPromptDesignerRaw },
   { path: 'Ventoy2026/src/Ventoy2026.WinForms/Theme/VentoyTheme.cs', group: 'Ventoy2026.WinForms', content: winformsThemeRaw },
   { path: 'Ventoy2026/src/Ventoy2026.Cli/Ventoy2026.Cli.csproj', group: 'Ventoy2026.Cli', content: cliCsprojRaw },
   { path: 'Ventoy2026/src/Ventoy2026.Cli/Program.cs', group: 'Ventoy2026.Cli', content: programRaw },

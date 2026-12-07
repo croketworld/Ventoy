@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Ventoy2026.Core.Models;
@@ -8,7 +10,7 @@ namespace Ventoy2026.WinForms.Services;
 /// <summary>
 /// Invokes the Ventoy 2026 console executable (ventoy2026.exe) via command-line arguments
 /// and parses its structured --json and --json-progress output streams.
-/// Guarantees a single source of truth between CLI and WinForms Desktop UI.
+/// Enforces strict standards: atomic 1-line try blocks, specific exceptions, and invariant formatting.
 /// </summary>
 public sealed class VentoyCliClient
 {
@@ -43,33 +45,23 @@ public sealed class VentoyCliClient
             }
         }
 
-        // Fall back to PATH resolution
         return "ventoy2026.exe";
     }
 
     public async Task<IReadOnlyList<UsbDriveInfo>> ListDrivesAsync(
         bool installedOnly = false,
-        string lang = "es",
+        string lang = "es-ES",
         Action<string>? onCommandPreview = null,
         CancellationToken ct = default)
     {
         var args = new List<string> { "list", "--json", "--lang", lang };
-        if (installedOnly) args.Add("--installed-only");
+        if (installedOnly)
+        {
+            args.Add("--installed-only");
+        }
 
         var (exitCode, stdout, _) = await RunCaptureAsync(args, onCommandPreview, ct);
-        if (exitCode != 0 || string.IsNullOrWhiteSpace(stdout))
-        {
-            return [];
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<List<UsbDriveInfo>>(stdout.Trim(), JsonOptions) ?? [];
-        }
-        catch
-        {
-            return [];
-        }
+        return exitCode == 0 ? TryDeserializeList<UsbDriveInfo>(stdout) : [];
     }
 
     public Task<OperationResult> InstallAsync(
@@ -85,6 +77,11 @@ public sealed class VentoyCliClient
         Action<string>? onCommandPreview = null,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(driveLetter);
+        ArgumentNullException.ThrowIfNull(partitionStyle);
+        ArgumentNullException.ThrowIfNull(fileSystem);
+        ArgumentNullException.ThrowIfNull(clusterKey);
+
         var args = new List<string>
         {
             "install",
@@ -104,7 +101,10 @@ public sealed class VentoyCliClient
             args.Add(reservedSpace.Trim());
         }
 
-        if (dryRun) args.Add("--dry-run");
+        if (dryRun)
+        {
+            args.Add("--dry-run");
+        }
 
         return RunStreamingOperationAsync(args, progress, onCommandPreview, ct);
     }
@@ -129,32 +129,24 @@ public sealed class VentoyCliClient
             args.Add(driveLetter);
         }
 
-        if (dryRun) args.Add("--dry-run");
+        if (dryRun)
+        {
+            args.Add("--dry-run");
+        }
 
         return RunStreamingOperationAsync(args, progress, onCommandPreview, ct);
     }
 
     public async Task<IReadOnlyList<BootImageInfo>> ListImagesAsync(
         string driveLetter,
-        string lang = "es",
+        string lang = "es-ES",
         Action<string>? onCommandPreview = null,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(driveLetter);
         var args = new List<string> { "images", "list", "--drive", driveLetter, "--json", "--lang", lang };
         var (exitCode, stdout, _) = await RunCaptureAsync(args, onCommandPreview, ct);
-        if (exitCode != 0 || string.IsNullOrWhiteSpace(stdout))
-        {
-            return [];
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<List<BootImageInfo>>(stdout.Trim(), JsonOptions) ?? [];
-        }
-        catch
-        {
-            return [];
-        }
+        return exitCode == 0 ? TryDeserializeList<BootImageInfo>(stdout) : [];
     }
 
     public Task<OperationResult> AddImageAsync(
@@ -168,6 +160,9 @@ public sealed class VentoyCliClient
         Action<string>? onCommandPreview = null,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(driveLetter);
+        ArgumentNullException.ThrowIfNull(sourceFilePath);
+
         var args = new List<string>
         {
             "images", "add",
@@ -189,12 +184,15 @@ public sealed class VentoyCliClient
             args.Add(alias.Trim());
         }
 
-        if (dryRun) args.Add("--dry-run");
+        if (dryRun)
+        {
+            args.Add("--dry-run");
+        }
 
         return RunStreamingOperationAsync(args, progress, onCommandPreview, ct);
     }
 
-    public async Task<OperationResult> RemoveImageAsync(
+    public Task<OperationResult> RemoveImageAsync(
         string driveLetter,
         string relativeImagePath,
         bool dryRun,
@@ -202,6 +200,9 @@ public sealed class VentoyCliClient
         Action<string>? onCommandPreview = null,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(driveLetter);
+        ArgumentNullException.ThrowIfNull(relativeImagePath);
+
         var args = new List<string>
         {
             "images", "remove",
@@ -211,23 +212,28 @@ public sealed class VentoyCliClient
             "--json",
             "--lang", lang
         };
-        if (dryRun) args.Add("--dry-run");
 
-        return await RunSingleResultAsync(args, onCommandPreview, ct);
+        if (dryRun)
+        {
+            args.Add("--dry-run");
+        }
+
+        return RunSingleResultAsync(args, onCommandPreview, ct);
     }
 
     public async Task<string> GetVentoyJsonAsync(
         string driveLetter,
-        string lang = "es",
+        string lang = "es-ES",
         Action<string>? onCommandPreview = null,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(driveLetter);
         var args = new List<string> { "menu", "show", "--drive", driveLetter, "--json", "--lang", lang };
         var (_, stdout, _) = await RunCaptureAsync(args, onCommandPreview, ct);
         return string.IsNullOrWhiteSpace(stdout) ? "{}" : stdout.Trim();
     }
 
-    public async Task<OperationResult> SaveBootMenuOrderAsync(
+    public Task<OperationResult> SaveBootMenuOrderAsync(
         string driveLetter,
         IReadOnlyList<string> orderedImages,
         string? defaultImage,
@@ -238,11 +244,15 @@ public sealed class VentoyCliClient
         Action<string>? onCommandPreview = null,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(driveLetter);
+        ArgumentNullException.ThrowIfNull(orderedImages);
+        ArgumentNullException.ThrowIfNull(menuMode);
+
         var args = new List<string>
         {
             "menu", "order",
             "--drive", driveLetter,
-            "--timeout", Math.Max(0, timeoutSeconds).ToString(),
+            "--timeout", Math.Max(0, timeoutSeconds).ToString(CultureInfo.InvariantCulture),
             "--mode", menuMode,
             "--json",
             "--lang", lang
@@ -260,12 +270,15 @@ public sealed class VentoyCliClient
             args.Add(defaultImage);
         }
 
-        if (dryRun) args.Add("--dry-run");
+        if (dryRun)
+        {
+            args.Add("--dry-run");
+        }
 
-        return await RunSingleResultAsync(args, onCommandPreview, ct);
+        return RunSingleResultAsync(args, onCommandPreview, ct);
     }
 
-    public async Task<OperationResult> SetImageAliasAsync(
+    public Task<OperationResult> SetImageAliasAsync(
         string driveLetter,
         string imagePath,
         string alias,
@@ -274,44 +287,40 @@ public sealed class VentoyCliClient
         Action<string>? onCommandPreview = null,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(driveLetter);
+        ArgumentNullException.ThrowIfNull(imagePath);
+
         var args = new List<string>
         {
             "menu", "alias",
             "--drive", driveLetter,
             "--image", imagePath,
-            "--alias", alias,
+            "--alias", alias ?? string.Empty,
             "--json",
             "--lang", lang
         };
-        if (dryRun) args.Add("--dry-run");
 
-        return await RunSingleResultAsync(args, onCommandPreview, ct);
+        if (dryRun)
+        {
+            args.Add("--dry-run");
+        }
+
+        return RunSingleResultAsync(args, onCommandPreview, ct);
     }
 
     public async Task<IReadOnlyList<UnattendedAssignment>> ListUnattendedAsync(
         string driveLetter,
-        string lang = "es",
+        string lang = "es-ES",
         Action<string>? onCommandPreview = null,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(driveLetter);
         var args = new List<string> { "unattended", "list", "--drive", driveLetter, "--json", "--lang", lang };
         var (exitCode, stdout, _) = await RunCaptureAsync(args, onCommandPreview, ct);
-        if (exitCode != 0 || string.IsNullOrWhiteSpace(stdout))
-        {
-            return [];
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<List<UnattendedAssignment>>(stdout.Trim(), JsonOptions) ?? [];
-        }
-        catch
-        {
-            return [];
-        }
+        return exitCode == 0 ? TryDeserializeList<UnattendedAssignment>(stdout) : [];
     }
 
-    public async Task<OperationResult> CreateUnattendedAsync(
+    public Task<OperationResult> CreateUnattendedAsync(
         string driveLetter,
         UnattendedProfile profile,
         bool dryRun,
@@ -319,6 +328,9 @@ public sealed class VentoyCliClient
         Action<string>? onCommandPreview = null,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(driveLetter);
+        ArgumentNullException.ThrowIfNull(profile);
+
         var osToken = profile.OsFamily switch
         {
             UnattendedOsFamily.Windows11 => "win11",
@@ -340,7 +352,7 @@ public sealed class VentoyCliClient
             "--password", profile.Password,
             "--locale", profile.Locale,
             "--keyboard", profile.KeyboardLayout,
-            "--timeout", Math.Max(0, profile.TimeoutSeconds).ToString(),
+            "--timeout", Math.Max(0, profile.TimeoutSeconds).ToString(CultureInfo.InvariantCulture),
             "--json",
             "--lang", lang
         };
@@ -355,10 +367,10 @@ public sealed class VentoyCliClient
         if (!profile.EnableSsh) args.Add("--no-ssh");
         if (dryRun) args.Add("--dry-run");
 
-        return await RunSingleResultAsync(args, onCommandPreview, ct);
+        return RunSingleResultAsync(args, onCommandPreview, ct);
     }
 
-    public async Task<OperationResult> RemoveUnattendedAsync(
+    public Task<OperationResult> RemoveUnattendedAsync(
         string driveLetter,
         string relativeImagePath,
         bool dryRun,
@@ -366,6 +378,9 @@ public sealed class VentoyCliClient
         Action<string>? onCommandPreview = null,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(driveLetter);
+        ArgumentNullException.ThrowIfNull(relativeImagePath);
+
         var args = new List<string>
         {
             "unattended", "remove",
@@ -375,9 +390,13 @@ public sealed class VentoyCliClient
             "--json",
             "--lang", lang
         };
-        if (dryRun) args.Add("--dry-run");
 
-        return await RunSingleResultAsync(args, onCommandPreview, ct);
+        if (dryRun)
+        {
+            args.Add("--dry-run");
+        }
+
+        return RunSingleResultAsync(args, onCommandPreview, ct);
     }
 
     public async Task<IReadOnlyList<OfficialIsoEntry>> ListCatalogAsync(
@@ -394,15 +413,7 @@ public sealed class VentoyCliClient
         }
 
         var (exitCode, stdout, _) = await RunCaptureAsync(args, onCommandPreview, ct);
-        if (exitCode != 0 || string.IsNullOrWhiteSpace(stdout)) return [];
-        try
-        {
-            return JsonSerializer.Deserialize<List<OfficialIsoEntry>>(stdout.Trim(), JsonOptions) ?? [];
-        }
-        catch
-        {
-            return [];
-        }
+        return exitCode == 0 ? TryDeserializeList<OfficialIsoEntry>(stdout) : [];
     }
 
     public Task<OperationResult> DownloadCatalogAsync(
@@ -416,6 +427,9 @@ public sealed class VentoyCliClient
         Action<string>? onCommandPreview = null,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(driveLetter);
+        ArgumentNullException.ThrowIfNull(orderedIds);
+
         var args = new List<string>
         {
             "catalog", "download",
@@ -426,7 +440,12 @@ public sealed class VentoyCliClient
             "--lang", lang,
             "--json-progress"
         };
-        if (dryRun) args.Add("--dry-run");
+
+        if (dryRun)
+        {
+            args.Add("--dry-run");
+        }
+
         return RunStreamingOperationAsync(args, progress, onCommandPreview, ct);
     }
 
@@ -435,6 +454,7 @@ public sealed class VentoyCliClient
         Action<string>? onCommandPreview = null,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(filePath);
         var args = new List<string> { "lang", "import", "--file", filePath, "--json" };
         return RunSingleResultAsync(args, onCommandPreview, ct);
     }
@@ -448,6 +468,8 @@ public sealed class VentoyCliClient
         Action<string>? onCommandPreview = null,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(driveLetter);
+
         var args = new List<string>
         {
             "repair", "install",
@@ -455,20 +477,25 @@ public sealed class VentoyCliClient
             "--lang", lang,
             "--json-progress"
         };
+
         if (includeSupportIso) args.Add("--include-support");
         if (dryRun) args.Add("--dry-run");
+
         return RunStreamingOperationAsync(args, progress, onCommandPreview, ct);
     }
 
     public string FormatCommandPreview(IEnumerable<string> args)
     {
+        ArgumentNullException.ThrowIfNull(args);
         var sb = new StringBuilder();
         sb.Append(Path.GetFileName(ExecutablePath));
+
         foreach (var arg in args)
         {
             sb.Append(' ');
-            sb.Append(arg.Contains(' ') ? $"\"{arg}\"" : arg);
+            sb.Append(arg.Contains(' ', StringComparison.Ordinal) ? $"\"{arg}\"" : arg);
         }
+
         return sb.ToString();
     }
 
@@ -478,26 +505,14 @@ public sealed class VentoyCliClient
         CancellationToken ct)
     {
         var (exitCode, stdout, stderr) = await RunCaptureAsync(args, onCommandPreview, ct);
-        var trimmed = stdout.Trim();
-        if (!string.IsNullOrWhiteSpace(trimmed))
+        var parsed = TryDeserializeResult(stdout);
+        if (parsed is not null)
         {
-            try
-            {
-                var parsed = JsonSerializer.Deserialize<OperationResult>(trimmed, JsonOptions);
-                if (parsed is not null) return parsed;
-            }
-            catch
-            {
-                // Fall back to plain output
-            }
+            return parsed;
         }
 
-        return new OperationResult
-        {
-            Success = exitCode == 0,
-            ExitCode = exitCode,
-            Message = !string.IsNullOrWhiteSpace(stderr) ? stderr.Trim() : trimmed
-        };
+        var message = !string.IsNullOrWhiteSpace(stderr) ? stderr.Trim() : stdout.Trim();
+        return new OperationResult(exitCode == 0, message, ExitCode: exitCode);
     }
 
     private async Task<OperationResult> RunStreamingOperationAsync(
@@ -508,69 +523,51 @@ public sealed class VentoyCliClient
     {
         onCommandPreview?.Invoke(FormatCommandPreview(args));
 
-        var psi = CreateStartInfo(args);
-        try
+        using var process = TryStartProcess(CreateStartInfo(args), out var startError);
+        if (process is null)
         {
-            using var process = Process.Start(psi);
-            if (process is null)
+            return OperationResult.Fail(startError ?? $"Unable to start '{ExecutablePath}'.", -1);
+        }
+
+        return await ConsumeProcessStreamAsync(process, progress, ct);
+    }
+
+    private static async Task<OperationResult> ConsumeProcessStreamAsync(
+        Process process,
+        IProgress<OperationProgress>? progress,
+        CancellationToken ct)
+    {
+        OperationResult? finalResult = null;
+        var stderrTask = process.StandardError.ReadToEndAsync(ct);
+
+        while (!process.StandardOutput.EndOfStream)
+        {
+            var line = await process.StandardOutput.ReadLineAsync(ct);
+            if (string.IsNullOrWhiteSpace(line))
             {
-                return new OperationResult
-                {
-                    Success = false,
-                    ExitCode = -1,
-                    Message = $"Unable to start '{ExecutablePath}'."
-                };
+                continue;
             }
 
-            OperationResult? finalResult = null;
-            var stderrTask = process.StandardError.ReadToEndAsync(ct);
-
-            while (!process.StandardOutput.EndOfStream)
+            var trimmed = line.Trim();
+            if (!trimmed.StartsWith('{'))
             {
-                var line = await process.StandardOutput.ReadLineAsync(ct);
-                if (string.IsNullOrWhiteSpace(line)) continue;
-
-                var trimmed = line.Trim();
-                if (!trimmed.StartsWith('{')) continue;
-
-                try
-                {
-                    using var doc = JsonDocument.Parse(trimmed);
-                    if (doc.RootElement.TryGetProperty("Percentage", out _))
-                    {
-                        var snap = JsonSerializer.Deserialize<OperationProgress>(trimmed, JsonOptions);
-                        if (snap is not null) progress?.Report(snap);
-                    }
-                    else if (doc.RootElement.TryGetProperty("Success", out _))
-                    {
-                        finalResult = JsonSerializer.Deserialize<OperationResult>(trimmed, JsonOptions);
-                    }
-                }
-                catch
-                {
-                    // Ignore non-JSON diagnostic lines
-                }
+                continue;
             }
 
-            var stderr = await stderrTask;
-            await process.WaitForExitAsync(ct);
+            if (TryParseStreamLine(trimmed, out var snap, out var res))
+            {
+                if (snap is not null) progress?.Report(snap);
+                if (res is not null) finalResult = res;
+            }
+        }
 
-            return finalResult ?? new OperationResult
-            {
-                Success = process.ExitCode == 0,
-                ExitCode = process.ExitCode,
-                Message = process.ExitCode == 0 ? "OK" : stderr.Trim()
-            };
-        }
-        catch (Exception ex)
-        {
-            return new OperationResult
-            {
-                Success = false,
-                ExitCode = -1,
-                Message = ex.Message
-            };
-        }
+        var stderr = await stderrTask;
+        await process.WaitForExitAsync(ct);
+
+        return finalResult ?? new OperationResult(
+            process.ExitCode == 0,
+            process.ExitCode == 0 ? "OK" : stderr.Trim(),
+            ExitCode: process.ExitCode);
     }
 
     private async Task<(int ExitCode, string StdOut, string StdErr)> RunCaptureAsync(
@@ -580,22 +577,17 @@ public sealed class VentoyCliClient
     {
         onCommandPreview?.Invoke(FormatCommandPreview(args));
 
-        var psi = CreateStartInfo(args);
-        try
+        using var process = TryStartProcess(CreateStartInfo(args), out var startError);
+        if (process is null)
         {
-            using var process = Process.Start(psi);
-            if (process is null) return (-1, string.Empty, $"Unable to start '{ExecutablePath}'.");
-
-            var stdoutTask = process.StandardOutput.ReadToEndAsync(ct);
-            var stderrTask = process.StandardError.ReadToEndAsync(ct);
-            await process.WaitForExitAsync(ct);
-
-            return (process.ExitCode, await stdoutTask, await stderrTask);
+            return (-1, string.Empty, startError ?? $"Unable to start '{ExecutablePath}'.");
         }
-        catch (Exception ex)
-        {
-            return (-1, string.Empty, ex.Message);
-        }
+
+        var stdoutTask = process.StandardOutput.ReadToEndAsync(ct);
+        var stderrTask = process.StandardError.ReadToEndAsync(ct);
+        await process.WaitForExitAsync(ct);
+
+        return (process.ExitCode, await stdoutTask, await stderrTask);
     }
 
     private ProcessStartInfo CreateStartInfo(IReadOnlyList<string> args)
@@ -617,5 +609,76 @@ public sealed class VentoyCliClient
         }
 
         return psi;
+    }
+
+    // ── Atomic 1-line try helpers ────────────────────────────────────────────
+
+    private static Process? TryStartProcess(ProcessStartInfo psi, out string? error)
+    {
+        error = null;
+        try { return Process.Start(psi); }
+        catch (Win32Exception ex) { error = ex.Message; return null; }
+        catch (InvalidOperationException ex) { error = ex.Message; return null; }
+        catch (IOException ex) { error = ex.Message; return null; }
+    }
+
+    private static List<T> TryDeserializeList<T>(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return [];
+        }
+
+        try { return JsonSerializer.Deserialize<List<T>>(json.Trim(), JsonOptions) ?? []; }
+        catch (JsonException) { return []; }
+    }
+
+    private static OperationResult? TryDeserializeResult(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+
+        try { return JsonSerializer.Deserialize<OperationResult>(json.Trim(), JsonOptions); }
+        catch (JsonException) { return null; }
+    }
+
+    private static bool TryParseStreamLine(string json, out OperationProgress? progress, out OperationResult? result)
+    {
+        progress = null;
+        result = null;
+
+        using var doc = TryParseJsonDocument(json);
+        if (doc is null)
+        {
+            return false;
+        }
+
+        if (doc.RootElement.TryGetProperty("Percentage", out _))
+        {
+            progress = TryDeserializeProgress(json);
+            return progress is not null;
+        }
+
+        if (doc.RootElement.TryGetProperty("Success", out _))
+        {
+            result = TryDeserializeResult(json);
+            return result is not null;
+        }
+
+        return false;
+    }
+
+    private static JsonDocument? TryParseJsonDocument(string json)
+    {
+        try { return JsonDocument.Parse(json); }
+        catch (JsonException) { return null; }
+    }
+
+    private static OperationProgress? TryDeserializeProgress(string json)
+    {
+        try { return JsonSerializer.Deserialize<OperationProgress>(json, JsonOptions); }
+        catch (JsonException) { return null; }
     }
 }

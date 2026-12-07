@@ -15,6 +15,7 @@ internal static class Program
         var localization = new LocalizationService();
         var cliClient = new VentoyCliClient();
 
-        Application.Run(new MainForm(cliClient, localization));
+        using var mainForm = new MainForm(cliClient, localization);
+        Application.Run(mainForm);
     }
 }

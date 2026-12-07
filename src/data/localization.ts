@@ -16,6 +16,7 @@ export const STRINGS: Record<AppLang, Record<string, string>> = {
     appSubtitle: 'Consola multiplataforma Windows & Linux (.NET 11)',
 
     navConsole: 'Consola',
+    navWinForms: 'WinForms UI',
     navCli: 'Comandos CLI',
     navSource: 'Código .NET 11',
     navRoadmap: 'Hoja de ruta',
@@ -164,6 +165,7 @@ export const STRINGS: Record<AppLang, Record<string, string>> = {
     appSubtitle: 'Cross-platform Windows & Linux Console (.NET 11)',
 
     navConsole: 'Console',
+    navWinForms: 'WinForms UI',
     navCli: 'CLI Runner',
     navSource: '.NET 11 Source',
     navRoadmap: 'Roadmap',

@@ -57,6 +57,12 @@ Todas las operaciones destructivas de particionado e inyección del cargador GRU
 - **Eliminación segura** de imágenes con confirmación `Y/N` y limpieza automática de `/ventoy/ventoy.json`.
 - **Vista previa directa** del archivo `/ventoy/ventoy.json` generado.
 
+### Fase 3 — Aplicación de escritorio WinForms sobre la CLI (Completada)
+- **Interfaz gráfica moderna en modo oscuro (`Ventoy2026.WinForms` / `net11.0-windows`)** que invoca directamente a `ventoy2026.exe` mediante línea de comandos (`VentoyCliClient`) y parsea en vivo `--json` y `--json-progress`.
+- **Única fuente de verdad:** la UI nunca duplica la lógica de particionado ni de `ventoy.json`; muestra en todo momento el comando CLI exacto que está ejecutando.
+- **4 vistas limpias:** `1. Instalar` (con vista previa del comando CLI y doble confirmación de seguridad), `2. Actualizar` (con botón condicional `"Actualizar todos"` cuando hay >1 pendrive), `3. Imágenes y Menú` (selector de archivos, subida/bajada/mover al `#1`, marcar por defecto, editar alias, timeout, vista Lista/Árbol y visor modal de `/ventoy/ventoy.json`) y `4. Ayuda / CLI`.
+- **Barra de progreso a color personalizada (`ColoredProgressBar`)**, cambio de idioma ES/EN instantáneo, modo `Dry-Run` e icono oficial (`Logo.ico` / `Logo.png`).
+
 ---
 
 ## Hoja de ruta
@@ -65,8 +71,8 @@ Todas las operaciones destructivas de particionado e inyección del cargador GRU
 | :--- | :--- | :--- |
 | **Fase 1** | Completada | Consola interactiva y CLI en .NET 11 (Windows & Linux), instalación en 7 pasos, actualización individual y masiva. |
 | **Fase 2** | Completada | Copia de imágenes arrancables al pendrive y configuración del orden de carga y menú de Ventoy (`/ventoy/ventoy.json`). |
-| **Fase 3** | Próxima | Aplicación de escritorio **WinForms** que invoca `ventoy2026.exe` mediante línea de comandos (`--json` y `--json-progress`). |
-| **Fase 4** | Planificada | Configuración de **instalaciones desatendidas** (`autounattend.xml`, preseed/kickstart/cloud-init mediante `auto_install`). |
+| **Fase 3** | Completada | Aplicación de escritorio **WinForms** (`Ventoy2026.WinForms`) que invoca `ventoy2026.exe` mediante línea de comandos (`--json` y `--json-progress`). |
+| **Fase 4** | Próxima | Configuración de **instalaciones desatendidas** (`autounattend.xml`, preseed/kickstart/cloud-init mediante `auto_install`). |
 
 ---
 
@@ -77,7 +83,12 @@ Requisitos: **.NET 11 SDK** en Windows o Linux.
 ```bash
 cd Ventoy2026
 dotnet build Ventoy2026.sln
+
+# Consola interactiva (Windows & Linux)
 dotnet run --project src/Ventoy2026.Cli
+
+# Aplicación de escritorio WinForms (Windows)
+dotnet run --project src/Ventoy2026.WinForms
 ```
 
 Para ejecutar directamente la consola interactiva sin escribir en disco (modo simulación):
@@ -129,9 +140,10 @@ ventoy2026 --version
 │   └── src/
 │       ├── Ventoy2026.Core/          # Lógica compartida (.NET 11): detección USB, localización,
 │       │                             # puente al motor nativo de Ventoy y gestor de imágenes/ventoy.json
-│       └── Ventoy2026.Cli/           # Consola interactiva, parser/ejecutor CLI y Assets (Logo.ico / Logo.png)
+│       ├── Ventoy2026.Cli/           # Consola interactiva, parser/ejecutor CLI y Assets (Logo.ico / Logo.png)
+│       └── Ventoy2026.WinForms/      # Aplicación de escritorio WinForms (.NET 11) que invoca ventoy2026.exe por CLI
 ├── INSTALL/                          # Motor nativo original de Ventoy (Ventoy2Disk.exe / Ventoy2Disk.sh)
-└── src/                              # Simulador web interactivo de la consola y visor del código .NET 11
+└── src/                              # Simulador web interactivo (Consola, WinForms, CLI y visor .NET 11)
 ```
 
 ---

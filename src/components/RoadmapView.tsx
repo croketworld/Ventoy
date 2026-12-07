@@ -29,17 +29,17 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({ lang }) => {
     },
     {
       num: '03',
-      status: isEs ? 'Siguiente fase' : 'Next phase',
-      statusTone: 'text-cyan-400',
+      status: isEs ? 'Implementada' : 'Implemented',
+      statusTone: 'text-emerald-400',
       title: isEs ? 'Aplicación de escritorio WinForms sobre la CLI' : 'WinForms Desktop UI Driving the CLI',
       desc: isEs
-        ? 'Interfaz gráfica limpia y moderna en Windows que invoca ventoy2026.exe con --json y --json-progress (ya implementados en Fases 1 y 2) para mantener una única fuente de verdad.'
-        : 'Clean Windows desktop UI invoking ventoy2026.exe via --json and --json-progress (already wired in Phases 1 & 2) to keep a single authoritative backend.'
+        ? 'Aplicación WinForms en modo oscuro (.NET 11, Ventoy2026.WinForms) que invoca ventoy2026.exe mediante ArgumentList con --json y --json-progress, manteniendo una única fuente de verdad para Instalar (con doble confirmación), Actualizar, Imágenes ISO y Orden del menú de Ventoy.'
+        : 'Dark-mode WinForms desktop app (.NET 11, Ventoy2026.WinForms) invoking ventoy2026.exe via ArgumentList with --json and --json-progress, keeping a single source of truth for Install (with double confirmation), Update, ISO Images, and Ventoy Boot Order.'
     },
     {
       num: '04',
-      status: isEs ? 'Planificada' : 'Planned',
-      statusTone: 'text-slate-400',
+      status: isEs ? 'Siguiente fase' : 'Next phase',
+      statusTone: 'text-cyan-400',
       title: isEs ? 'Configurador de instalaciones desatendidas' : 'Unattended Installation Profile Builder',
       desc: isEs
         ? 'Generación guiada de plantillas autounattend.xml para Windows y preseed/kickstart/cloud-init para Linux vinculadas automáticamente mediante el plugin auto_installation de Ventoy.'

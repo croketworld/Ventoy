@@ -24,8 +24,9 @@ export const SourceExplorer: React.FC<SourceExplorerProps> = ({ lang }) => {
     }
   };
 
-  const groups: ('Solution' | 'Ventoy2026.Cli' | 'Ventoy2026.Core')[] = [
+  const groups: ('Solution' | 'Ventoy2026.WinForms' | 'Ventoy2026.Cli' | 'Ventoy2026.Core')[] = [
     'Solution',
+    'Ventoy2026.WinForms',
     'Ventoy2026.Cli',
     'Ventoy2026.Core'
   ];

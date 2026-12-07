@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>preview</LangVersion>
+    <AssemblyName>Ventoy2026.Desktop</AssemblyName>
+    <RootNamespace>Ventoy2026.WinForms</RootNamespace>
+    <Product>Ventoy 2026 by CroketWorld</Product>
+    <Company>CroketWorld</Company>
+    <Version>3.0.0</Version>
+    <Authors>CroketWorld</Authors>
+    <Description>Ventoy 2026 WinForms desktop UI driving ventoy2026.exe via CLI arguments (.NET 11).</Description>
+    <ApplicationIcon>..\Ventoy2026.Cli\Assets\Logo.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationDefaultFont>Segoe UI, 9.5pt</ApplicationDefaultFont>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="..\Ventoy2026.Cli\Assets\Logo.ico" Link="Assets\Logo.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Ventoy2026.Cli\Assets\Logo.png" Link="Assets\Logo.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ventoy2026.Core\Ventoy2026.Core.csproj" />
+    <ProjectReference Include="..\Ventoy2026.Cli\Ventoy2026.Cli.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+</Project>

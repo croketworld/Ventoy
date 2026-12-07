@@ -11,11 +11,12 @@ import {
 } from './types/ventoy';
 import { LATEST_VENTOY_VERSION, STRINGS, detectBrowserLanguage } from './data/localization';
 import { InteractiveTerminal } from './components/InteractiveTerminal';
+import { WinFormsPreview } from './components/WinFormsPreview';
 import { CliRunner } from './components/CliRunner';
 import { SourceExplorer } from './components/SourceExplorer';
 import { RoadmapView } from './components/RoadmapView';
 
-type ActiveTab = 'console' | 'cli' | 'source' | 'roadmap';
+type ActiveTab = 'console' | 'winforms' | 'cli' | 'source' | 'roadmap';
 
 const DEFAULT_MENU_CONFIG: VentoyMenuConfig = {
   defaultImage: null,
@@ -245,6 +246,7 @@ export function App() {
           {(
             [
               ['console', t.navConsole],
+              ['winforms', t.navWinForms],
               ['cli', t.navCli],
               ['source', t.navSource],
               ['roadmap', t.navRoadmap]
@@ -440,6 +442,17 @@ export function App() {
               onDrivesUpdated={handleDrivesUpdated}
               onUpdateDriveImagesAndMenu={handleUpdateDriveImagesAndMenu}
               resetSignal={resetSignal}
+            />
+          )}
+
+          {activeTab === 'winforms' && (
+            <WinFormsPreview
+              os={os}
+              lang={lang}
+              hostDrives={drives}
+              onDriveInstalled={handleDriveInstalled}
+              onDrivesUpdated={handleDrivesUpdated}
+              onUpdateDriveImagesAndMenu={handleUpdateDriveImagesAndMenu}
             />
           )}
 

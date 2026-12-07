@@ -6,6 +6,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ventoy2026.Core", "src\Vent
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ventoy2026.Cli", "src\Ventoy2026.Cli\Ventoy2026.Cli.csproj", "{B7C24E91-3D22-4F61-8A3F-10A001202602}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ventoy2026.WinForms", "src\Ventoy2026.WinForms\Ventoy2026.WinForms.csproj", "{C9D46F12-5A33-4E72-9B40-10A001202603}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -20,5 +22,9 @@ Global
 		{B7C24E91-3D22-4F61-8A3F-10A001202602}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B7C24E91-3D22-4F61-8A3F-10A001202602}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B7C24E91-3D22-4F61-8A3F-10A001202602}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C9D46F12-5A33-4E72-9B40-10A001202603}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C9D46F12-5A33-4E72-9B40-10A001202603}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C9D46F12-5A33-4E72-9B40-10A001202603}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C9D46F12-5A33-4E72-9B40-10A001202603}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

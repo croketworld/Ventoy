@@ -21,10 +21,15 @@ import parserRaw from '../../Ventoy2026/src/Ventoy2026.Cli/Cli/CommandLineParser
 import executorRaw from '../../Ventoy2026/src/Ventoy2026.Cli/Cli/CommandExecutor.cs?raw';
 import rendererRaw from '../../Ventoy2026/src/Ventoy2026.Cli/Ui/ConsoleRenderer.cs?raw';
 import menuRaw from '../../Ventoy2026/src/Ventoy2026.Cli/Ui/InteractiveMenu.cs?raw';
+import winformsCsprojRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Ventoy2026.WinForms.csproj?raw';
+import winformsProgramRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Program.cs?raw';
+import winformsCliClientRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Services/VentoyCliClient.cs?raw';
+import winformsThemeRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Theme/VentoyTheme.cs?raw';
+import winformsMainFormRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Forms/MainForm.cs?raw';
 
 export interface SourceFileEntry {
   path: string;
-  group: 'Solution' | 'Ventoy2026.Core' | 'Ventoy2026.Cli';
+  group: 'Solution' | 'Ventoy2026.WinForms' | 'Ventoy2026.Cli' | 'Ventoy2026.Core';
   content: string;
 }
 
@@ -32,6 +37,11 @@ export const DOTNET_SOURCE_FILES: SourceFileEntry[] = [
   { path: 'README.md', group: 'Solution', content: rootReadmeRaw },
   { path: 'Ventoy2026/Ventoy2026.sln', group: 'Solution', content: slnRaw },
   { path: 'Ventoy2026/README.md', group: 'Solution', content: readmeRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.WinForms/Ventoy2026.WinForms.csproj', group: 'Ventoy2026.WinForms', content: winformsCsprojRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.WinForms/Program.cs', group: 'Ventoy2026.WinForms', content: winformsProgramRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.WinForms/Services/VentoyCliClient.cs', group: 'Ventoy2026.WinForms', content: winformsCliClientRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.WinForms/Forms/MainForm.cs', group: 'Ventoy2026.WinForms', content: winformsMainFormRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.WinForms/Theme/VentoyTheme.cs', group: 'Ventoy2026.WinForms', content: winformsThemeRaw },
   { path: 'Ventoy2026/src/Ventoy2026.Cli/Ventoy2026.Cli.csproj', group: 'Ventoy2026.Cli', content: cliCsprojRaw },
   { path: 'Ventoy2026/src/Ventoy2026.Cli/Program.cs', group: 'Ventoy2026.Cli', content: programRaw },
   { path: 'Ventoy2026/src/Ventoy2026.Cli/Ui/InteractiveMenu.cs', group: 'Ventoy2026.Cli', content: menuRaw },

@@ -960,6 +960,10 @@ run_menu (grub_menu_t menu, int nested, int *auto_boot)
                 g_ventoy_terminal_output = 0;
             }
             goto refresh;
+        case GRUB_TERM_KEY_F8:
+        case '8':
+            VTOY_COMM_HOTKEY("VTOY_F8_CMD");
+            break;
         case GRUB_TERM_KEY_F1:
         case '1':
             if (0 == g_ventoy_secondary_menu_on)

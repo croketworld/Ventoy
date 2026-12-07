@@ -6,17 +6,21 @@ import {
   type HostOs,
   type InstallConfig,
   type SimulatedUsbDrive,
+  type UnattendedConfig,
   type VentoyMenuConfig,
+  buildUnattendedScriptPath,
+  generateUnattendedScript,
   getDriveLetter
 } from './types/ventoy';
 import { LATEST_VENTOY_VERSION, STRINGS, detectBrowserLanguage } from './data/localization';
 import { InteractiveTerminal } from './components/InteractiveTerminal';
 import { WinFormsPreview } from './components/WinFormsPreview';
 import { CliRunner } from './components/CliRunner';
+import { VentoyBootMenuSimulator } from './components/VentoyBootMenuSimulator';
 import { SourceExplorer } from './components/SourceExplorer';
 import { RoadmapView } from './components/RoadmapView';
 
-type ActiveTab = 'console' | 'winforms' | 'cli' | 'source' | 'roadmap';
+type ActiveTab = 'console' | 'winforms' | 'bootmenu' | 'cli' | 'source' | 'roadmap';
 
 const DEFAULT_MENU_CONFIG: VentoyMenuConfig = {
   defaultImage: null,
@@ -54,13 +58,46 @@ const INITIAL_DRIVES: SimulatedUsbDrive[] = [
         fileName: 'HBCD_PE_x64.iso',
         sizeMb: 3120,
         alias: "Hiren's BootCD PE"
+      },
+      {
+        relativePath: '/ISO/CroketWorld-IT-Repair-2026.iso',
+        fileName: 'CroketWorld-IT-Repair-2026.iso',
+        sizeMb: 780,
+        alias: 'CroketWorld IT Repair & Maintenance 2026'
       }
     ],
     menuConfig: {
       defaultImage: '/Windows11_24H2_Spanish_x64.iso',
       timeoutSec: 10,
       menuMode: 'list'
-    }
+    },
+    unattended: [
+      {
+        imagePath: '/Windows11_24H2_Spanish_x64.iso',
+        osFamily: 'win11',
+        scriptPath: buildUnattendedScriptPath('/Windows11_24H2_Spanish_x64.iso', 'win11'),
+        computerName: 'CROKET-WS01',
+        username: 'croket',
+        password: 'ChangeMe2026!',
+        locale: 'es-ES',
+        keyboard: 'es',
+        bypassWin11: true,
+        enableSsh: false,
+        timeoutSec: 10,
+        scriptContent: generateUnattendedScript({
+          imagePath: '/Windows11_24H2_Spanish_x64.iso',
+          osFamily: 'win11',
+          computerName: 'CROKET-WS01',
+          username: 'croket',
+          password: 'ChangeMe2026!',
+          locale: 'es-ES',
+          keyboard: 'es',
+          bypassWin11: true,
+          enableSsh: false,
+          timeoutSec: 10
+        })
+      }
+    ]
   },
   {
     id: 'usb-2',
@@ -72,7 +109,8 @@ const INITIAL_DRIVES: SimulatedUsbDrive[] = [
     isVentoyInstalled: false,
     ventoyVersion: null,
     images: [],
-    menuConfig: { ...DEFAULT_MENU_CONFIG }
+    menuConfig: { ...DEFAULT_MENU_CONFIG },
+    unattended: []
   },
   {
     id: 'usb-3',
@@ -103,7 +141,8 @@ const INITIAL_DRIVES: SimulatedUsbDrive[] = [
       defaultImage: '/ISO/debian-12.9.0-amd64-netinst.iso',
       timeoutSec: 0,
       menuMode: 'list'
-    }
+    },
+    unattended: []
   }
 ];
 
@@ -149,7 +188,8 @@ export function App() {
       isVentoyInstalled: template.isVentoyInstalled,
       ventoyVersion: template.ventoyVersion,
       images: [],
-      menuConfig: { ...DEFAULT_MENU_CONFIG }
+      menuConfig: { ...DEFAULT_MENU_CONFIG },
+      unattended: []
     };
 
     setDrives(prev => [...prev, newDrive]);
@@ -185,7 +225,8 @@ export function App() {
               partitionStyle: config.partitionStyle,
               fileSystem: config.fileSystem,
               images: [],
-              menuConfig: { ...DEFAULT_MENU_CONFIG }
+              menuConfig: { ...DEFAULT_MENU_CONFIG },
+              unattended: []
             }
           : d
       )
@@ -221,6 +262,12 @@ export function App() {
     );
   };
 
+  const handleUpdateDriveUnattended = (driveId: string, unattended: UnattendedConfig[]) => {
+    setDrives(prev =>
+      prev.map(d => (d.id === driveId ? { ...d, unattended } : d))
+    );
+  };
+
   const installedCount = drives.filter(d => d.isVentoyInstalled).length;
 
   return (
@@ -247,6 +294,7 @@ export function App() {
             [
               ['console', t.navConsole],
               ['winforms', t.navWinForms],
+              ['bootmenu', t.navBootMenu],
               ['cli', t.navCli],
               ['source', t.navSource],
               ['roadmap', t.navRoadmap]
@@ -392,6 +440,14 @@ export function App() {
                               <span className="text-slate-300">
                                 {drive.images.length} {drive.images.length === 1 ? 'ISO' : 'ISOs'}
                               </span>
+                              {drive.unattended.length > 0 && (
+                                <>
+                                  <span>·</span>
+                                  <span className="text-cyan-400">
+                                    {drive.unattended.length} auto
+                                  </span>
+                                </>
+                              )}
                             </>
                           )}
                         </div>
@@ -441,6 +497,7 @@ export function App() {
               onDriveInstalled={handleDriveInstalled}
               onDrivesUpdated={handleDrivesUpdated}
               onUpdateDriveImagesAndMenu={handleUpdateDriveImagesAndMenu}
+              onUpdateDriveUnattended={handleUpdateDriveUnattended}
               resetSignal={resetSignal}
             />
           )}
@@ -453,7 +510,12 @@ export function App() {
               onDriveInstalled={handleDriveInstalled}
               onDrivesUpdated={handleDrivesUpdated}
               onUpdateDriveImagesAndMenu={handleUpdateDriveImagesAndMenu}
+              onUpdateDriveUnattended={handleUpdateDriveUnattended}
             />
+          )}
+
+          {activeTab === 'bootmenu' && (
+            <VentoyBootMenuSimulator os={os} lang={lang} hostDrives={drives} />
           )}
 
           {activeTab === 'cli' && (
@@ -464,6 +526,7 @@ export function App() {
               onDriveInstalled={handleDriveInstalled}
               onDrivesUpdated={handleDrivesUpdated}
               onUpdateDriveImagesAndMenu={handleUpdateDriveImagesAndMenu}
+              onUpdateDriveUnattended={handleUpdateDriveUnattended}
             />
           )}
 

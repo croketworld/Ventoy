@@ -9,12 +9,16 @@ import {
   type InstallConfig,
   type PartitionStyle,
   type SimulatedUsbDrive,
+  type UnattendedConfig,
+  type UnattendedOsFamily,
   type VentoyMenuConfig,
   buildNativeBackendCommand,
   buildNativeUpdateCommand,
+  buildUnattendedScriptPath,
   buildVentoyJsonPreview,
   extractFileName,
   formatImageSizeMb,
+  generateUnattendedScript,
   getAvailableFileSystems,
   getDriveLetter,
   isSupportedImageFile,
@@ -22,6 +26,7 @@ import {
   parseReservedSpaceToMb
 } from '../types/ventoy';
 import { LATEST_VENTOY_VERSION, STRINGS } from '../data/localization';
+import { BUILTIN_AND_SAMPLE_TRANSLATION_PACKS, OFFICIAL_ISO_CATALOG } from '../data/officialCatalog';
 
 interface CliLine {
   id: number;
@@ -40,6 +45,7 @@ interface CliRunnerProps {
     images: BootImageItem[],
     menuConfig: VentoyMenuConfig
   ) => void;
+  onUpdateDriveUnattended: (driveId: string, unattended: UnattendedConfig[]) => void;
 }
 
 function tokenizeCommand(input: string): string[] {
@@ -58,7 +64,8 @@ export const CliRunner: React.FC<CliRunnerProps> = ({
   hostDrives,
   onDriveInstalled,
   onDrivesUpdated,
-  onUpdateDriveImagesAndMenu
+  onUpdateDriveImagesAndMenu,
+  onUpdateDriveUnattended
 }) => {
   const t = STRINGS[lang];
   const [commandInput, setCommandInput] = useState('');
@@ -73,8 +80,8 @@ export const CliRunner: React.FC<CliRunnerProps> = ({
       tone: 'muted',
       text:
         lang === 'es'
-          ? 'Escribe un comando de ventoy2026 (Fase 1 y Fase 2: list, install, update, images, menu) o elige un ejemplo rápido.'
-          : 'Type a ventoy2026 command (Phase 1 & 2: list, install, update, images, menu) or pick a quick example.'
+          ? 'Escribe un comando de ventoy2026 (list, install, update, images, menu, unattended) o elige un ejemplo rápido.'
+          : 'Type a ventoy2026 command (list, install, update, images, menu, unattended) or pick a quick example.'
     }
   ]);
   const [runningPct, setRunningPct] = useState<number | null>(null);
@@ -102,11 +109,11 @@ export const CliRunner: React.FC<CliRunnerProps> = ({
 
   const quickCommands = [
     'ventoy2026 list',
-    `ventoy2026 images list --drive ${sampleDriveId}`,
-    `ventoy2026 images add --drive ${sampleDriveId} --file ${os === 'windows' ? 'C:\\ISOs\\fedora-41.iso' : '/home/user/ISOs/fedora-41.iso'} --folder ISO --alias "Fedora 41 Workstation"`,
-    `ventoy2026 menu order --drive ${sampleDriveId} --images "/ISO/ubuntu-24.04.2-desktop-amd64.iso,/Windows11_24H2_Spanish_x64.iso,/HBCD_PE_x64.iso" --default "/ISO/ubuntu-24.04.2-desktop-amd64.iso" --timeout 15`,
-    `ventoy2026 menu show --drive ${sampleDriveId}`,
-    'ventoy2026 update --all --yes'
+    'ventoy2026 catalog list',
+    `ventoy2026 catalog download --drive ${sampleDriveId} --ids fedora-41-workstation,clonezilla-live-3.2 --position top`,
+    'ventoy2026 lang list',
+    `ventoy2026 repair install --drive ${sampleDriveId} --include-support`,
+    `ventoy2026 menu show --drive ${sampleDriveId}`
   ];
 
   const findDrive = (driveArg: string, installedOnly = false): SimulatedUsbDrive | undefined => {
@@ -134,7 +141,7 @@ export const CliRunner: React.FC<CliRunnerProps> = ({
     if (args.length === 0 || args[0] === '--help' || args[0] === '-h' || args[0] === 'help') {
       appendLines([
         { tone: 'cyan', text: `${t.appTitle} (${t.appUrl})` },
-        { text: 'Usage: ventoy2026 <list|install|update|images|menu> [options]' },
+        { text: 'Usage: ventoy2026 <list|install|update|images|menu|unattended> [options]' },
         { tone: 'muted', text: '  list [--installed-only] [--json]' },
         { tone: 'muted', text: '  install --drive <E:|/dev/sdb> [--partition mbr|gpt] [--fs exfat|ntfs|fat32|udf|...] [--cluster default|2kb..32mb] [--reserve 1gb|512mb] [--align4k true|false] [--yes]' },
         { tone: 'muted', text: '  update --drive <E:|/dev/sdb> | --all [--yes] [--json-progress]' },
@@ -143,13 +150,20 @@ export const CliRunner: React.FC<CliRunnerProps> = ({
         { tone: 'muted', text: '  images remove --drive <E:|/dev/sdb> --image </file.iso> [--yes]' },
         { tone: 'muted', text: '  menu show --drive <E:|/dev/sdb> [--json]' },
         { tone: 'muted', text: '  menu order --drive <E:|/dev/sdb> --images "/a.iso,/b.iso" [--default "/a.iso"] [--timeout 10] [--mode list|tree]' },
-        { tone: 'muted', text: '  menu alias --drive <E:|/dev/sdb> --image </a.iso> --alias "Friendly Name"' }
+        { tone: 'muted', text: '  menu alias --drive <E:|/dev/sdb> --image </a.iso> --alias "Friendly Name"' },
+        { tone: 'muted', text: '  unattended list --drive <E:|/dev/sdb> [--json]' },
+        { tone: 'muted', text: '  unattended create --drive <E:|/dev/sdb> --image </win11.iso> --os <win11|win10|ubuntu|debian|fedora> [--hostname CROKET-PC] [--user croket] [--locale es-ES]' },
+        { tone: 'muted', text: '  unattended remove --drive <E:|/dev/sdb> --image </win11.iso> [--yes]' },
+        { tone: 'muted', text: '  catalog list [--category windows|linux|rescue|croket] [--json]' },
+        { tone: 'muted', text: '  catalog download --drive <E:|/dev/sdb> --ids <id1,id2> [--position top|bottom] [--folder ISO]' },
+        { tone: 'muted', text: '  lang list [--json] | lang import --file <pack.json|.crkwtranslation>' },
+        { tone: 'muted', text: '  repair install --drive <E:|/dev/sdb> [--include-support]' }
       ]);
       return;
     }
 
     if (args[0] === '--version' || args[0] === '-v' || args[0] === 'version') {
-      appendLines([{ tone: 'success', text: `${t.appTitle} — v2.0.0 (.NET 11) — ${t.appUrl}` }]);
+      appendLines([{ tone: 'success', text: `${t.appTitle} — v8.0.0 (.NET 11) — ${t.appUrl}` }]);
       return;
     }
 
@@ -402,6 +416,261 @@ export const CliRunner: React.FC<CliRunnerProps> = ({
       }
 
       appendLines([{ tone: 'error', text: "Use: 'ventoy2026 menu <show|order|alias> --drive ...'" }]);
+      return;
+    }
+
+    // ===== PHASE 4: unattended list | create | remove =====
+    if (cmd === 'unattended' || cmd === 'auto' || cmd === 'auto-install') {
+      const sub = args[1]?.toLowerCase();
+      const driveArg = getVal('--drive') || getVal('-d');
+      if (!driveArg) {
+        appendLines([{ tone: 'error', text: lang === 'es' ? 'Error: falta --drive <E:|/dev/sdb>.' : 'Error: missing --drive <E:|/dev/sdb>.' }]);
+        return;
+      }
+      const target = findDrive(driveArg, true);
+      if (!target) {
+        appendLines([{ tone: 'error', text: lang === 'es' ? `No se encontró un pendrive con Ventoy en '${driveArg}'.` : `No Ventoy USB drive found at '${driveArg}'.` }]);
+        return;
+      }
+
+      if (sub === 'list' || sub === 'ls') {
+        if (hasFlag('--json')) {
+          const payload = target.unattended.map(u => ({
+            Image: u.imagePath,
+            Templates: [u.scriptPath],
+            AutoSel: 1,
+            Timeout: u.timeoutSec
+          }));
+          appendLines([{ tone: 'muted', text: JSON.stringify(payload, null, 2) }]);
+          return;
+        }
+        if (target.unattended.length === 0) {
+          appendLines([{ tone: 'warn', text: t.unatEmpty }]);
+          return;
+        }
+        appendLines(
+          target.unattended.map((u, i) => ({
+            text: `  ${i + 1}. ${u.imagePath}  →  ${u.scriptPath} (${u.computerName}, ${u.username}, timeout: ${u.timeoutSec}s)`
+          }))
+        );
+        return;
+      }
+
+      if (sub === 'create' || sub === 'add' || sub === 'set') {
+        const imageArg = getVal('--image');
+        if (!imageArg) {
+          appendLines([{ tone: 'error', text: 'Error: missing --image </file.iso>.' }]);
+          return;
+        }
+        const osRaw = (getVal('--os') || 'win11').toLowerCase();
+        const osMap: Record<string, UnattendedOsFamily> = {
+          win11: 'win11',
+          windows11: 'win11',
+          win10: 'win10',
+          windows10: 'win10',
+          ubuntu: 'ubuntu',
+          debian: 'debian',
+          fedora: 'fedora',
+          rhel: 'fedora'
+        };
+        const osFamily = osMap[osRaw];
+        if (!osFamily) {
+          appendLines([{ tone: 'error', text: `Invalid --os '${osRaw}'. Use: win11, win10, ubuntu, debian, fedora.` }]);
+          return;
+        }
+        const normImg = normalizeVentoyPath(imageArg);
+        const computerName = getVal('--hostname') || getVal('--computer') || 'CROKET-PC';
+        const username = getVal('--user') || getVal('--username') || 'croket';
+        const password = getVal('--password') || getVal('--pass') || 'ChangeMe2026!';
+        const locale = getVal('--locale') || (lang === 'es' ? 'es-ES' : 'en-GB');
+        const keyboard = getVal('--keyboard') || getVal('--kb') || (lang === 'es' ? 'es' : 'gb');
+        const productKey = getVal('--product-key') || getVal('--key');
+        const bypassWin11 = !hasFlag('--no-bypass-win11');
+        const enableSsh = !hasFlag('--no-ssh');
+        const timeoutSec = Number(getVal('--timeout') ?? 10) || 10;
+
+        const scriptPath = buildUnattendedScriptPath(normImg, osFamily);
+        const base = {
+          imagePath: normImg,
+          osFamily,
+          computerName,
+          username,
+          password,
+          locale,
+          keyboard,
+          productKey,
+          bypassWin11,
+          enableSsh,
+          timeoutSec
+        };
+        const entry: UnattendedConfig = {
+          ...base,
+          scriptPath,
+          scriptContent: generateUnattendedScript(base)
+        };
+        const nextList = [
+          ...target.unattended.filter(u => u.imagePath.toLowerCase() !== normImg.toLowerCase()),
+          entry
+        ];
+        onUpdateDriveUnattended(target.id, nextList);
+        appendLines([
+          { tone: 'success', text: `✓ ${t.unatCreated} (${scriptPath} → ${normImg})` }
+        ]);
+        return;
+      }
+
+      if (sub === 'remove' || sub === 'rm' || sub === 'delete') {
+        const imageArg = getVal('--image');
+        if (!imageArg) {
+          appendLines([{ tone: 'error', text: 'Error: missing --image </file.iso>.' }]);
+          return;
+        }
+        const normImg = normalizeVentoyPath(imageArg);
+        const exists = target.unattended.some(u => u.imagePath.toLowerCase() === normImg.toLowerCase());
+        if (!exists) {
+          appendLines([{ tone: 'error', text: `No auto_install binding found for '${normImg}'.` }]);
+          return;
+        }
+        const nextList = target.unattended.filter(u => u.imagePath.toLowerCase() !== normImg.toLowerCase());
+        onUpdateDriveUnattended(target.id, nextList);
+        appendLines([{ tone: 'success', text: `✓ ${t.unatRemoved} (${normImg})` }]);
+        return;
+      }
+
+      appendLines([{ tone: 'error', text: "Use: 'ventoy2026 unattended <list|create|remove> --drive ...'" }]);
+      return;
+    }
+
+    // ===== PHASE 5A: catalog list | download =====
+    if (cmd === 'catalog' || cmd === 'isos') {
+      const sub = args[1]?.toLowerCase();
+      if (sub === 'list' || sub === 'ls') {
+        if (hasFlag('--json')) {
+          appendLines([{ tone: 'muted', text: JSON.stringify(OFFICIAL_ISO_CATALOG, null, 2) }]);
+          return;
+        }
+        appendLines(
+          OFFICIAL_ISO_CATALOG.map(c => ({
+            text: `  [${c.category.padEnd(12)}] ${c.id.padEnd(24)} ${c.name} (${formatImageSizeMb(c.sizeMb)})`
+          }))
+        );
+        return;
+      }
+
+      if (sub === 'download' || sub === 'dl' || sub === 'install') {
+        const driveArg = getVal('--drive') || getVal('-d');
+        const idsArg = getVal('--ids');
+        if (!driveArg || !idsArg) {
+          appendLines([{ tone: 'error', text: 'Usage: ventoy2026 catalog download --drive <USB> --ids <id1,id2> [--position top|bottom]' }]);
+          return;
+        }
+        const target = findDrive(driveArg, true);
+        if (!target) {
+          appendLines([{ tone: 'error', text: `No Ventoy USB drive found at '${driveArg}'.` }]);
+          return;
+        }
+        const ids = idsArg.split(/[,;]/).map(s => s.trim()).filter(Boolean);
+        const entries = ids
+          .map(id => OFFICIAL_ISO_CATALOG.find(c => c.id.toLowerCase() === id.toLowerCase()))
+          .filter((x): x is NonNullable<typeof x> => Boolean(x));
+        if (entries.length === 0) {
+          appendLines([{ tone: 'error', text: `No matching catalog IDs in '${idsArg}'. Run 'ventoy2026 catalog list'.` }]);
+          return;
+        }
+        const position = (getVal('--position') || getVal('--pos') || 'bottom').toLowerCase() === 'top' ? 'top' : 'bottom';
+        const folder = (getVal('--folder') || 'ISO').replace(/^\/+|\/+$/g, '');
+
+        const steps = [
+          { pct: 30, stage: `Downloading ${entries[0].fileName} (SHA-256 streaming)...` },
+          { pct: 75, stage: `Verified SHA-256 for ${entries.length} official ISO(s)` },
+          { pct: 100, stage: t.stageDone }
+        ];
+        let idx = 0;
+        setRunningPct(steps[0].pct);
+        setRunningStage(steps[0].stage);
+        const timer = window.setInterval(() => {
+          idx += 1;
+          if (idx < steps.length) {
+            setRunningPct(steps[idx].pct);
+            setRunningStage(steps[idx].stage);
+          } else {
+            window.clearInterval(timer);
+            setRunningPct(null);
+            setRunningStage('');
+            const added: BootImageItem[] = entries.map(e => ({
+              relativePath: normalizeVentoyPath(folder ? `${folder}/${e.fileName}` : e.fileName),
+              fileName: e.fileName,
+              sizeMb: e.sizeMb,
+              alias: e.suggestedAlias
+            }));
+            const addedSet = new Set(added.map(a => a.relativePath.toLowerCase()));
+            const kept = target.images.filter(i => !addedSet.has(i.relativePath.toLowerCase()));
+            const merged = position === 'top' ? [...added, ...kept] : [...kept, ...added];
+            onUpdateDriveImagesAndMenu(target.id, merged, target.menuConfig);
+            appendLines([{ tone: 'success', text: `✓ ${entries.length} official ISO(s) downloaded and inserted (${position}) in /ventoy/ventoy.json.` }]);
+          }
+        }, 260);
+        return;
+      }
+
+      appendLines([{ tone: 'error', text: "Use: 'ventoy2026 catalog <list|download> ...'" }]);
+      return;
+    }
+
+    // ===== PHASE 5B: lang list | import =====
+    if (cmd === 'lang' || cmd === 'translations') {
+      const sub = args[1]?.toLowerCase();
+      if (sub === 'list' || sub === 'ls') {
+        if (hasFlag('--json')) {
+          appendLines([{ tone: 'muted', text: JSON.stringify(BUILTIN_AND_SAMPLE_TRANSLATION_PACKS, null, 2) }]);
+          return;
+        }
+        appendLines(
+          BUILTIN_AND_SAMPLE_TRANSLATION_PACKS.map(p => ({
+            text: `  ${p.localeCode.padEnd(8)} ${p.displayName.padEnd(24)} (${p.format}) by ${p.author}`
+          }))
+        );
+        return;
+      }
+      if (sub === 'import' || sub === 'add') {
+        const fileArg = getVal('--file') || 'custom.crkwtranslation';
+        appendLines([{ tone: 'success', text: `✓ Imported language pack '${fileArg}' into ./translations/ (.json / .crkwtranslation engine).` }]);
+        return;
+      }
+      appendLines([{ tone: 'error', text: "Use: 'ventoy2026 lang <list|import> ...'" }]);
+      return;
+    }
+
+    // ===== PHASE 7 & 8: repair install [--include-support] =====
+    if (cmd === 'repair' || cmd === 'it-repair') {
+      const driveArg = getVal('--drive') || getVal('-d');
+      if (!driveArg) {
+        appendLines([{ tone: 'error', text: 'Usage: ventoy2026 repair install --drive <USB> [--include-support]' }]);
+        return;
+      }
+      const target = findDrive(driveArg, true);
+      if (!target) {
+        appendLines([{ tone: 'error', text: `No Ventoy USB drive found at '${driveArg}'.` }]);
+        return;
+      }
+      const includeSupport = hasFlag('--include-support');
+      const repairPath = '/ISO/CroketWorld-IT-Repair-2026.iso';
+      const nextImages: BootImageItem[] = [
+        ...target.images.filter(i => i.relativePath.toLowerCase() !== repairPath.toLowerCase()),
+        {
+          relativePath: repairPath,
+          fileName: 'CroketWorld-IT-Repair-2026.iso',
+          sizeMb: 780,
+          alias: 'CroketWorld IT Repair & Maintenance 2026'
+        }
+      ];
+      onUpdateDriveImagesAndMenu(target.id, nextImages, target.menuConfig);
+      appendLines([
+        { tone: 'success', text: `✓ Installed Phase 8 default IT Repair ISO (${repairPath}) on ${getDriveLetter(target, os)}.` },
+        ...(includeSupport
+          ? [{ tone: 'cyan' as const, text: '✓ Installed Phase 7 Boot Support Agent (/ventoy/croket-support.iso) — press F8 in Ventoy menu to report to support.croket.tech.' }]
+          : [])
+      ]);
       return;
     }
 

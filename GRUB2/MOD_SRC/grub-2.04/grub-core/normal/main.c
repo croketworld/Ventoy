@@ -201,42 +201,53 @@ read_config_file (const char *config)
   return newmenu;
 }
 
+/* Phase 6 (CroketWorld): Minimal console pixel-art logo + branding banner. */
+static const char *croket_console_banner[] = {
+  "  .---.   __     __         _               _              ____           _        _ __        __         _     _ ",
+  " / [U] \\  \\ \\   / /__ _ __ | |_ ___  _   _ | |__  _   _   / ___|_ __ ___ | | _____| |\\ \\      / /__  _ __| | __| |",
+  "|  ===  |  \\ \\ / / _ \\ '_ \\| __/ _ \\| | | || '_ \\| | | | | |   | '__/ _ \\| |/ / _ \\ __\\ \\ /\\ / / _ \\| '__| |/ _` |",
+  " \\_____/    \\ V /  __/ | | | || (_) | |_| || |_) | |_| | | |___| | | (_) |   <  __/ |_ \\ V  V / (_) | |  | | (_| |",
+  "             \\_/ \\___|_| |_|\\__\\___/ \\__, ||_.__/ \\__, |  \\____|_|  \\___/|_|\\_\\___|\\__| \\_/\\_/ \\___/|_|  |_|\\__,_|",
+  "                                     |___/        |___/       https://croket.tech   |   F8: support.croket.tech"
+};
+
+static const char *croket_compact_banner[] = {
+  " [==USB==]  Ventoy by CroketWorld  |  https://croket.tech  |  F8: Support"
+};
+
 /* Initialize the screen.  */
 void
 grub_normal_init_page (struct grub_term_output *term,
 		       int y)
 {
-  grub_ssize_t msg_len;
-  int posx;
-  char *msg_formatted;
-  grub_uint32_t *unicode_msg;
-  grub_uint32_t *last_position;
- 
+  int term_width = (int) grub_term_width (term);
+  int i;
+
   grub_term_cls (term);
 
-  msg_formatted = grub_xasprintf (_("GNU GRUB  version %s"), PACKAGE_VERSION);
-  if (!msg_formatted)
-    return;
- 
-  msg_len = grub_utf8_to_ucs4_alloc (msg_formatted,
-  				     &unicode_msg, &last_position);
-  grub_free (msg_formatted);
- 
-  if (msg_len < 0)
+  if (term_width >= 116)
     {
-      return;
+      for (i = 0; i < (int) (sizeof (croket_console_banner) / sizeof (croket_console_banner[0])); i++)
+	{
+	  int len = (int) grub_strlen (croket_console_banner[i]);
+	  int posx = (term_width - len) / 2;
+	  if (posx < 0)
+	    posx = 0;
+	  grub_term_gotoxy (term, (struct grub_term_coordinate) { posx, y + i });
+	  grub_puts_ (croket_console_banner[i]);
+	}
+    }
+  else
+    {
+      int len = (int) grub_strlen (croket_compact_banner[0]);
+      int posx = (term_width - len) / 2;
+      if (posx < 0)
+	posx = 0;
+      grub_term_gotoxy (term, (struct grub_term_coordinate) { posx, y });
+      grub_puts_ (croket_compact_banner[0]);
     }
 
-  posx = grub_getstringwidth (unicode_msg, last_position, term);
-  posx = ((int) grub_term_width (term) - posx) / 2;
-  if (posx < 0)
-    posx = 0;
-  grub_term_gotoxy (term, (struct grub_term_coordinate) { posx, y });
-
-  grub_print_ucs4 (unicode_msg, last_position, 0, 0, term);
   grub_putcode ('\n', term);
-  grub_putcode ('\n', term);
-  grub_free (unicode_msg);
 }
 
 static void

@@ -17,6 +17,7 @@ export const STRINGS: Record<AppLang, Record<string, string>> = {
 
     navConsole: 'Consola',
     navWinForms: 'WinForms UI',
+    navBootMenu: 'Boot Menu (F8)',
     navCli: 'Comandos CLI',
     navSource: 'Código .NET 11',
     navRoadmap: 'Hoja de ruta',
@@ -36,6 +37,7 @@ export const STRINGS: Record<AppLang, Record<string, string>> = {
     optInstall: 'Instalar',
     optUpdate: 'Actualizar',
     optImages: 'Imágenes ISO y orden del menú de arranque',
+    optUnattended: 'Instalaciones desatendidas (auto_install)',
     optLanguage: 'Idioma',
     optHelp: 'Ayuda',
     optExit: 'Salir',
@@ -157,7 +159,27 @@ export const STRINGS: Record<AppLang, Record<string, string>> = {
     orderAliasPrompt: 'Nuevo alias para la imagen (vacío para quitar)',
     orderTimeoutPrompt: 'Segundos de espera automática (0 = desactivar)',
     orderSaved: 'Orden de carga y opciones guardadas en /ventoy/ventoy.json.',
-    orderJsonHeader: 'VISTA PREVIA DE /ventoy/ventoy.json'
+    orderJsonHeader: 'VISTA PREVIA DE /ventoy/ventoy.json',
+
+    // Phase 4: Unattended Installations
+    unatSelectHeader: 'INSTALACIONES DESATENDIDAS — SELECCIONAR PENDRIVE',
+    unatHubHeader: 'INSTALACIONES DESATENDIDAS (AUTO_INSTALL)',
+    unatHubList: 'Ver perfiles desatendidos asignados',
+    unatHubCreate: 'Crear y vincular perfil desatendido a una ISO',
+    unatHubRemove: 'Eliminar asignación desatendida',
+    unatEmpty: 'No hay plantillas desatendidas configuradas en este pendrive.',
+    unatPickIso: 'Selecciona la imagen ISO destino:',
+    unatPickOs: 'Selecciona el sistema operativo de la plantilla:',
+    unatPromptHost: 'Nombre del equipo (hostname) [CROKET-PC]',
+    unatPromptUser: 'Usuario administrador [croket]',
+    unatPromptPass: 'Contraseña inicial [ChangeMe2026!]',
+    unatPromptLocale: 'Idioma / Locale (ej. es-ES, en-GB) [es-ES]',
+    unatPromptKb: 'Teclado (ej. es, gb, us) [es]',
+    unatPromptKey: 'Clave de producto Windows (opcional, Enter para omitir)',
+    unatPromptBypass: '¿Omitir requisitos TPM/SecureBoot/RAM en Win 11? (Y/N) [Y]',
+    unatPromptSsh: '¿Activar servidor OpenSSH automáticamente? (Y/N) [Y]',
+    unatCreated: 'Plantilla desatendida generada y vinculada en /ventoy/ventoy.json (auto_install).',
+    unatRemoved: 'Asignación desatendida eliminada de /ventoy/ventoy.json.'
   },
   en: {
     appTitle: 'Ventoy 2026 by CroketWorld',
@@ -166,6 +188,7 @@ export const STRINGS: Record<AppLang, Record<string, string>> = {
 
     navConsole: 'Console',
     navWinForms: 'WinForms UI',
+    navBootMenu: 'Boot Menu (F8)',
     navCli: 'CLI Runner',
     navSource: '.NET 11 Source',
     navRoadmap: 'Roadmap',
@@ -185,6 +208,7 @@ export const STRINGS: Record<AppLang, Record<string, string>> = {
     optInstall: 'Install',
     optUpdate: 'Update',
     optImages: 'ISO Images & Boot Menu Order',
+    optUnattended: 'Unattended Installations (auto_install)',
     optLanguage: 'Language',
     optHelp: 'Help',
     optExit: 'Exit',
@@ -306,6 +330,26 @@ export const STRINGS: Record<AppLang, Record<string, string>> = {
     orderAliasPrompt: 'New alias for image (leave empty to clear)',
     orderTimeoutPrompt: 'Auto-boot timeout in seconds (0 = disable)',
     orderSaved: 'Boot load order and menu settings saved to /ventoy/ventoy.json.',
-    orderJsonHeader: 'PREVIEW OF /ventoy/ventoy.json'
+    orderJsonHeader: 'PREVIEW OF /ventoy/ventoy.json',
+
+    // Phase 4: Unattended Installations
+    unatSelectHeader: 'UNATTENDED INSTALLATIONS — SELECT USB DRIVE',
+    unatHubHeader: 'UNATTENDED INSTALLATIONS (AUTO_INSTALL)',
+    unatHubList: 'View assigned unattended profiles',
+    unatHubCreate: 'Create & attach unattended profile to an ISO',
+    unatHubRemove: 'Remove unattended assignment',
+    unatEmpty: 'No unattended installation scripts configured on this USB drive.',
+    unatPickIso: 'Select the target ISO image:',
+    unatPickOs: 'Select the OS template family:',
+    unatPromptHost: 'Computer hostname [CROKET-PC]',
+    unatPromptUser: 'Administrator username [croket]',
+    unatPromptPass: 'Initial password [ChangeMe2026!]',
+    unatPromptLocale: 'Locale (e.g. es-ES, en-GB) [en-GB]',
+    unatPromptKb: 'Keyboard layout (e.g. es, gb, us) [gb]',
+    unatPromptKey: 'Windows product key (optional, Enter to skip)',
+    unatPromptBypass: 'Bypass Win 11 TPM/SecureBoot/RAM checks? (Y/N) [Y]',
+    unatPromptSsh: 'Enable OpenSSH server automatically? (Y/N) [Y]',
+    unatCreated: 'Unattended script generated and linked in /ventoy/ventoy.json (auto_install).',
+    unatRemoved: 'Unattended assignment removed from /ventoy/ventoy.json.'
   }
 };

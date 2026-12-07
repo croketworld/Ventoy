@@ -9,13 +9,18 @@ import {
   type InstallConfig,
   type PartitionStyle,
   type SimulatedUsbDrive,
+  type UnattendedConfig,
+  type UnattendedOsFamily,
   type VentoyMenuConfig,
+  UNATTENDED_OS_LABELS,
   buildNativeBackendCommand,
   buildNativeUpdateCommand,
+  buildUnattendedScriptPath,
   buildVentoyJsonPreview,
   extractFileName,
   formatImageSizeMb,
   formatMegabytes,
+  generateUnattendedScript,
   getAvailableFileSystems,
   getDriveLetter,
   isSupportedImageFile,
@@ -56,6 +61,19 @@ type Screen =
   | 'images_remove'
   | 'images_remove_confirm'
   | 'images_json'
+  | 'unattended_select_drive'
+  | 'unattended_hub'
+  | 'unattended_list'
+  | 'unattended_pick_iso'
+  | 'unattended_pick_os'
+  | 'unattended_host'
+  | 'unattended_user'
+  | 'unattended_pass'
+  | 'unattended_locale'
+  | 'unattended_kb'
+  | 'unattended_extra'
+  | 'unattended_remove'
+  | 'unattended_json'
   | 'language'
   | 'help'
   | 'exited';
@@ -82,6 +100,7 @@ interface InteractiveTerminalProps {
     images: BootImageItem[],
     menuConfig: VentoyMenuConfig
   ) => void;
+  onUpdateDriveUnattended: (driveId: string, unattended: UnattendedConfig[]) => void;
   resetSignal: number;
 }
 
@@ -93,6 +112,7 @@ export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({
   onDriveInstalled,
   onDrivesUpdated,
   onUpdateDriveImagesAndMenu,
+  onUpdateDriveUnattended,
   resetSignal
 }) => {
   const t = STRINGS[lang];
@@ -129,6 +149,16 @@ export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({
   const [orderDirty, setOrderDirty] = useState<boolean>(false);
   const [orderActionMode, setOrderActionMode] = useState<OrderActionMode>('up');
   const [editingAliasIndex, setEditingAliasIndex] = useState<number>(0);
+
+  // Phase 4: Unattended wizard draft state
+  const [unatIsoPath, setUnatIsoPath] = useState<string>('');
+  const [unatOsFamily, setUnatOsFamily] = useState<UnattendedOsFamily>('win11');
+  const [unatHost, setUnatHost] = useState<string>('CROKET-PC');
+  const [unatUser, setUnatUser] = useState<string>('croket');
+  const [unatPass, setUnatPass] = useState<string>('ChangeMe2026!');
+  const [unatLocale, setUnatLocale] = useState<string>('es-ES');
+  const [unatKb, setUnatKb] = useState<string>('es');
+  const [unatPreviewScript, setUnatPreviewScript] = useState<string | null>(null);
 
   // Execution progress state
   const [progress, setProgress] = useState<ProgressSnapshot>({ percent: 0, stage: '' });
@@ -415,10 +445,13 @@ export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({
           setScannedDrives(hostDrives);
           setScreen('images_select_drive');
         } else if (val === '4') {
-          setScreen('language');
+          setScannedDrives(hostDrives);
+          setScreen('unattended_select_drive');
         } else if (val === '5') {
-          setScreen('help');
+          setScreen('language');
         } else if (val === '6') {
+          setScreen('help');
+        } else if (val === '7') {
           setScreen('exited');
         } else {
           setErrorMsg(t.invalidOption);
@@ -819,6 +852,189 @@ export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({
         break;
       }
 
+      // ===== PHASE 4: UNATTENDED INSTALLATIONS (AUTO_INSTALL) =====
+      case 'unattended_select_drive': {
+        if (val === '0') { setScreen('main'); return; }
+        const refreshIdx = installedScannedDrives.length + 1;
+        const num = Number(val);
+        if (Number.isInteger(num)) {
+          if (num === refreshIdx) {
+            setScannedDrives(hostDrives);
+            setInfoMsg(
+              lang === 'es'
+                ? `Lista actualizada (${hostDrives.filter(d => d.isVentoyInstalled).length} pendrives con Ventoy).`
+                : `List refreshed (${hostDrives.filter(d => d.isVentoyInstalled).length} Ventoy drives).`
+            );
+            return;
+          }
+          if (num >= 1 && num <= installedScannedDrives.length) {
+            setManagedDriveId(installedScannedDrives[num - 1].id);
+            setUnatPreviewScript(null);
+            setScreen('unattended_hub');
+            return;
+          }
+        }
+        setErrorMsg(t.invalidOption);
+        break;
+      }
+
+      case 'unattended_hub': {
+        if (!managedDrive) { setScreen('unattended_select_drive'); return; }
+        if (val === '0') { setScannedDrives(hostDrives); setScreen('unattended_select_drive'); return; }
+        if (val === '1') { setUnatPreviewScript(null); setScreen('unattended_list'); }
+        else if (val === '2') { setScreen('unattended_pick_iso'); }
+        else if (val === '3') { setScreen('unattended_remove'); }
+        else if (val === '4') { setScreen('unattended_json'); }
+        else setErrorMsg(t.invalidOption);
+        break;
+      }
+
+      case 'unattended_list': {
+        if (val === '0' || val === '') { setUnatPreviewScript(null); setScreen('unattended_hub'); return; }
+        const idx = Number(val) - 1;
+        if (managedDrive && Number.isInteger(idx) && idx >= 0 && idx < managedDrive.unattended.length) {
+          setUnatPreviewScript(managedDrive.unattended[idx].scriptContent);
+        } else {
+          setErrorMsg(t.invalidOption);
+        }
+        break;
+      }
+
+      case 'unattended_json': {
+        if (val === '0' || val === '') setScreen('unattended_hub');
+        else setErrorMsg(t.invalidOption);
+        break;
+      }
+
+      case 'unattended_pick_iso': {
+        if (!managedDrive) { setScreen('unattended_select_drive'); return; }
+        if (val === '0') { setScreen('unattended_hub'); return; }
+        const idx = Number(val) - 1;
+        if (Number.isInteger(idx) && idx >= 0 && idx < managedDrive.images.length) {
+          setUnatIsoPath(managedDrive.images[idx].relativePath);
+          setScreen('unattended_pick_os');
+        } else {
+          setErrorMsg(t.invalidOption);
+        }
+        break;
+      }
+
+      case 'unattended_pick_os': {
+        if (val === '0') { setScreen('unattended_pick_iso'); return; }
+        const map: Record<string, UnattendedOsFamily> = {
+          '': 'win11',
+          '1': 'win11',
+          '2': 'win10',
+          '3': 'ubuntu',
+          '4': 'debian',
+          '5': 'fedora'
+        };
+        const chosen = map[val];
+        if (!chosen) { setErrorMsg(t.invalidOption); return; }
+        setUnatOsFamily(chosen);
+        setUnatLocale(lang === 'es' ? 'es-ES' : 'en-GB');
+        setUnatKb(lang === 'es' ? 'es' : 'gb');
+        setScreen('unattended_host');
+        break;
+      }
+
+      case 'unattended_host': {
+        if (val === '0') { setScreen('unattended_pick_os'); return; }
+        setUnatHost(val || 'CROKET-PC');
+        setScreen('unattended_user');
+        break;
+      }
+
+      case 'unattended_user': {
+        if (val === '0') { setScreen('unattended_host'); return; }
+        setUnatUser(val || 'croket');
+        setScreen('unattended_pass');
+        break;
+      }
+
+      case 'unattended_pass': {
+        if (val === '0') { setScreen('unattended_user'); return; }
+        setUnatPass(val || 'ChangeMe2026!');
+        setScreen('unattended_locale');
+        break;
+      }
+
+      case 'unattended_locale': {
+        if (val === '0') { setScreen('unattended_pass'); return; }
+        setUnatLocale(val || (lang === 'es' ? 'es-ES' : 'en-GB'));
+        setScreen('unattended_kb');
+        break;
+      }
+
+      case 'unattended_kb': {
+        if (val === '0') { setScreen('unattended_locale'); return; }
+        setUnatKb(val || (lang === 'es' ? 'es' : 'gb'));
+        setScreen('unattended_extra');
+        break;
+      }
+
+      case 'unattended_extra': {
+        if (!managedDrive) { setScreen('unattended_select_drive'); return; }
+        if (val === '0') { setScreen('unattended_kb'); return; }
+        const isYes = val === '' || low === 'y' || low === 'yes' || low === 's' || low === 'si' || low === 'sí';
+        const isNo = low === 'n' || low === 'no';
+        if (!isYes && !isNo) { setErrorMsg(t.invalidOption); return; }
+
+        const bypassWin11 = unatOsFamily === 'win11' ? isYes : false;
+        const enableSsh = unatOsFamily !== 'win11' && unatOsFamily !== 'win10' ? isYes : false;
+        const scriptPath = buildUnattendedScriptPath(unatIsoPath, unatOsFamily);
+        const scriptContent = generateUnattendedScript({
+          imagePath: unatIsoPath,
+          osFamily: unatOsFamily,
+          computerName: unatHost,
+          username: unatUser,
+          password: unatPass,
+          locale: unatLocale,
+          keyboard: unatKb,
+          bypassWin11,
+          enableSsh,
+          timeoutSec: 10
+        });
+        const entry: UnattendedConfig = {
+          imagePath: unatIsoPath,
+          osFamily: unatOsFamily,
+          scriptPath,
+          computerName: unatHost,
+          username: unatUser,
+          password: unatPass,
+          locale: unatLocale,
+          keyboard: unatKb,
+          bypassWin11,
+          enableSsh,
+          timeoutSec: 10,
+          scriptContent
+        };
+        const nextList = [
+          ...managedDrive.unattended.filter(u => u.imagePath.toLowerCase() !== unatIsoPath.toLowerCase()),
+          entry
+        ];
+        onUpdateDriveUnattended(managedDrive.id, nextList);
+        setInfoMsg(`${t.unatCreated} (${scriptPath})`);
+        setScreen('unattended_hub');
+        break;
+      }
+
+      case 'unattended_remove': {
+        if (!managedDrive) { setScreen('unattended_select_drive'); return; }
+        if (val === '0') { setScreen('unattended_hub'); return; }
+        const idx = Number(val) - 1;
+        if (Number.isInteger(idx) && idx >= 0 && idx < managedDrive.unattended.length) {
+          const target = managedDrive.unattended[idx];
+          const nextList = managedDrive.unattended.filter((_, i) => i !== idx);
+          onUpdateDriveUnattended(managedDrive.id, nextList);
+          setInfoMsg(`${t.unatRemoved} (${target.imagePath})`);
+          setScreen('unattended_hub');
+        } else {
+          setErrorMsg(t.invalidOption);
+        }
+        break;
+      }
+
       default:
         break;
     }
@@ -935,6 +1151,20 @@ export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({
         return t.orderAliasPrompt;
       case 'images_order_timeout':
         return t.orderTimeoutPrompt;
+      case 'unattended_host':
+        return t.unatPromptHost;
+      case 'unattended_user':
+        return t.unatPromptUser;
+      case 'unattended_pass':
+        return t.unatPromptPass;
+      case 'unattended_locale':
+        return t.unatPromptLocale;
+      case 'unattended_kb':
+        return t.unatPromptKb;
+      case 'unattended_extra':
+        return unatOsFamily === 'win11' || unatOsFamily === 'win10'
+          ? t.unatPromptBypass
+          : t.unatPromptSsh;
       default:
         return t.promptSelect;
     }
@@ -1026,9 +1256,10 @@ export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({
                 <OptionRow num={1} label={t.optInstall} />
                 <OptionRow num={2} label={t.optUpdate} />
                 <OptionRow num={3} label={t.optImages} tone="accent" />
-                <OptionRow num={4} label={t.optLanguage} />
-                <OptionRow num={5} label={t.optHelp} />
-                <OptionRow num={6} label={t.optExit} />
+                <OptionRow num={4} label={t.optUnattended} tone="accent" />
+                <OptionRow num={5} label={t.optLanguage} />
+                <OptionRow num={6} label={t.optHelp} />
+                <OptionRow num={7} label={t.optExit} />
               </div>
             )}
 
@@ -1061,6 +1292,9 @@ export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({
                   <div><span className="text-emerald-400">ventoy2026 menu show</span> --drive &lt;{os === 'windows' ? 'E:' : '/dev/sdb'}&gt; [--json]</div>
                   <div><span className="text-emerald-400">ventoy2026 menu order</span> --drive &lt;{os === 'windows' ? 'E:' : '/dev/sdb'}&gt; --images &quot;/a.iso,/b.iso&quot; [--default &quot;/a.iso&quot;] [--timeout 10] [--mode list|tree]</div>
                   <div><span className="text-emerald-400">ventoy2026 menu alias</span> --drive &lt;{os === 'windows' ? 'E:' : '/dev/sdb'}&gt; --image &lt;/a.iso&gt; --alias &quot;Ubuntu 24.04&quot;</div>
+                  <div><span className="text-emerald-400">ventoy2026 unattended list</span> --drive &lt;{os === 'windows' ? 'E:' : '/dev/sdb'}&gt; [--json]</div>
+                  <div><span className="text-emerald-400">ventoy2026 unattended create</span> --drive &lt;{os === 'windows' ? 'E:' : '/dev/sdb'}&gt; --image &lt;/win11.iso&gt; --os &lt;win11|win10|ubuntu|debian|fedora&gt; [--hostname CROKET-PC] [--user croket] [--locale es-ES]</div>
+                  <div><span className="text-emerald-400">ventoy2026 unattended remove</span> --drive &lt;{os === 'windows' ? 'E:' : '/dev/sdb'}&gt; --image &lt;/win11.iso&gt; [--yes]</div>
                 </div>
                 <div className="pt-2">
                   <OptionRow num={0} label={`← ${t.backOption}`} tone="back" />
@@ -1645,6 +1879,186 @@ export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({
                 >
                   {t.continuePrompt}
                 </button>
+              </div>
+            )}
+
+            {/* PHASE 4: UNATTENDED SELECT DRIVE */}
+            {screen === 'unattended_select_drive' && (
+              <div className="space-y-1">
+                <div className="mb-2 font-semibold text-amber-300">{t.unatSelectHeader}</div>
+                {installedScannedDrives.length === 0 ? (
+                  <div className="py-2 text-amber-300">! {t.updateNone}</div>
+                ) : (
+                  <>
+                    <div className="pb-1 text-slate-400">{t.imgSelectHint}</div>
+                    {installedScannedDrives.map((d, idx) => (
+                      <OptionRow
+                        key={d.id}
+                        num={idx + 1}
+                        label={`${formatDriveLine(d)}${d.unattended.length > 0 ? ` · ${d.unattended.length} auto_install` : ''}`}
+                      />
+                    ))}
+                  </>
+                )}
+                <div className="pt-2">
+                  <OptionRow num={installedScannedDrives.length + 1} label={t.refreshList} tone="secondary" />
+                </div>
+                <div className="pt-1">
+                  <OptionRow num={0} label={`← ${t.backOption}`} tone="back" />
+                </div>
+              </div>
+            )}
+
+            {/* PHASE 4: UNATTENDED HUB */}
+            {screen === 'unattended_hub' && managedDrive && (
+              <div className="space-y-1">
+                <div className="mb-2 font-semibold text-amber-300">
+                  {t.unatHubHeader} — {getDriveLetter(managedDrive, os)} ({managedDrive.name})
+                </div>
+                <div className="pb-2 text-xs text-slate-400">
+                  {managedDrive.unattended.length} {lang === 'es' ? 'plantillas auto_install activas' : 'active auto_install templates'} · /ventoy/scripts/
+                </div>
+                <OptionRow num={1} label={t.unatHubList} />
+                <OptionRow num={2} label={t.unatHubCreate} tone="accent" />
+                <OptionRow num={3} label={t.unatHubRemove} />
+                <OptionRow num={4} label={t.imgHubJson} tone="secondary" />
+                <div className="pt-2">
+                  <OptionRow num={0} label={`← ${t.backOption}`} tone="back" />
+                </div>
+              </div>
+            )}
+
+            {/* PHASE 4: LIST UNATTENDED ASSIGNMENTS */}
+            {screen === 'unattended_list' && managedDrive && (
+              <div className="space-y-3">
+                <div className="font-semibold text-amber-300">
+                  {t.unatHubHeader} — {getDriveLetter(managedDrive, os)}
+                </div>
+                {managedDrive.unattended.length === 0 ? (
+                  <div className="py-2 text-amber-300">! {t.unatEmpty}</div>
+                ) : (
+                  <div className="space-y-1">
+                    {managedDrive.unattended.map((u, idx) => (
+                      <OptionRow
+                        key={u.imagePath}
+                        num={idx + 1}
+                        label={`${u.imagePath} → ${u.scriptPath} (${u.computerName}, ${u.username}, ${u.locale})`}
+                      />
+                    ))}
+                  </div>
+                )}
+                {unatPreviewScript && (
+                  <pre className="max-h-60 overflow-auto rounded border border-[#1E2937] bg-[#0B1117] p-3 text-xs text-cyan-200">
+                    {unatPreviewScript}
+                  </pre>
+                )}
+                <div className="pt-1">
+                  <OptionRow num={0} label={`← ${t.backOption}`} tone="back" />
+                </div>
+              </div>
+            )}
+
+            {/* PHASE 4: PICK ISO */}
+            {screen === 'unattended_pick_iso' && managedDrive && (
+              <div className="space-y-1">
+                <div className="mb-2 font-semibold text-amber-300">{t.unatHubHeader}</div>
+                {managedDrive.images.length === 0 ? (
+                  <div className="py-2 text-amber-300">! {t.imgListEmpty}</div>
+                ) : (
+                  <>
+                    <div className="pb-1 text-slate-400">{t.unatPickIso}</div>
+                    {managedDrive.images.map((img, idx) => (
+                      <OptionRow
+                        key={img.relativePath}
+                        num={idx + 1}
+                        label={`${img.relativePath} (${formatImageSizeMb(img.sizeMb)})`}
+                      />
+                    ))}
+                  </>
+                )}
+                <div className="pt-2">
+                  <OptionRow num={0} label={`← ${t.backOption}`} tone="back" />
+                </div>
+              </div>
+            )}
+
+            {/* PHASE 4: PICK OS FAMILY */}
+            {screen === 'unattended_pick_os' && (
+              <div className="space-y-1">
+                <div className="mb-2 font-semibold text-amber-300">{t.unatHubHeader} — {unatIsoPath}</div>
+                <div className="pb-1 text-slate-400">{t.unatPickOs}</div>
+                <OptionRow num={1} label={UNATTENDED_OS_LABELS.win11} isDefault />
+                <OptionRow num={2} label={UNATTENDED_OS_LABELS.win10} />
+                <OptionRow num={3} label={UNATTENDED_OS_LABELS.ubuntu} />
+                <OptionRow num={4} label={UNATTENDED_OS_LABELS.debian} />
+                <OptionRow num={5} label={UNATTENDED_OS_LABELS.fedora} />
+                <div className="pt-2">
+                  <OptionRow num={0} label={`← ${t.backOption}`} tone="back" />
+                </div>
+              </div>
+            )}
+
+            {/* PHASE 4: PROFILE STEP PROMPTS */}
+            {(screen === 'unattended_host' ||
+              screen === 'unattended_user' ||
+              screen === 'unattended_pass' ||
+              screen === 'unattended_locale' ||
+              screen === 'unattended_kb' ||
+              screen === 'unattended_extra') && (
+              <div className="space-y-2">
+                <div className="font-semibold text-amber-300">
+                  {t.unatHubHeader} — {unatIsoPath} ({UNATTENDED_OS_LABELS[unatOsFamily]})
+                </div>
+                <div className="text-slate-300">{getPromptLabel()}</div>
+                {screen === 'unattended_extra' ? (
+                  <div className="space-y-1">
+                    <OptionRow num="Y" label={t.yes} isDefault onClickValue="y" />
+                    <OptionRow num="N" label={t.no} onClickValue="n" />
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleAction('')}
+                    className="rounded border border-[#243040] bg-[#0F1722] px-3 py-1 text-xs text-cyan-300 hover:border-cyan-500/60 hover:text-white"
+                  >
+                    {lang === 'es' ? 'Usar valor por defecto (Enter)' : 'Use default value (Enter)'}
+                  </button>
+                )}
+                <div className="pt-2">
+                  <OptionRow num={0} label={`← ${t.backOption}`} tone="back" />
+                </div>
+              </div>
+            )}
+
+            {/* PHASE 4: REMOVE ASSIGNMENT */}
+            {screen === 'unattended_remove' && managedDrive && (
+              <div className="space-y-1">
+                <div className="mb-2 font-semibold text-amber-300">{t.unatHubRemove}</div>
+                {managedDrive.unattended.length === 0 ? (
+                  <div className="py-2 text-amber-300">! {t.unatEmpty}</div>
+                ) : (
+                  managedDrive.unattended.map((u, idx) => (
+                    <OptionRow key={u.imagePath} num={idx + 1} label={`${u.imagePath} → ${u.scriptPath}`} />
+                  ))
+                )}
+                <div className="pt-2">
+                  <OptionRow num={0} label={`← ${t.backOption}`} tone="back" />
+                </div>
+              </div>
+            )}
+
+            {/* PHASE 4: VENTOY.JSON PREVIEW */}
+            {screen === 'unattended_json' && managedDrive && (
+              <div className="space-y-2">
+                <div className="font-semibold text-amber-300">
+                  {t.orderJsonHeader} — {getDriveLetter(managedDrive, os)}
+                </div>
+                <pre className="max-h-72 overflow-auto rounded border border-[#1E2937] bg-[#0B1117] p-3 text-xs text-cyan-200">
+                  {buildVentoyJsonPreview(managedDrive)}
+                </pre>
+                <div className="pt-1">
+                  <OptionRow num={0} label={`← ${t.backOption}`} tone="back" />
+                </div>
               </div>
             )}
           </div>

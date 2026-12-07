@@ -1,0 +1,231 @@
+using System.Text;
+using System.Text.Json;
+
+namespace Ventoy2026.Core.Localization;
+
+public enum TranslationPackFormat
+{
+    BuiltIn,
+    Json,
+    CrkwTranslation
+}
+
+public sealed record TranslationPack(
+    string LocaleCode,
+    string DisplayName,
+    string Author,
+    string Version,
+    string FallbackLocale,
+    TranslationPackFormat Format,
+    string? SourceFilePath,
+    IReadOnlyDictionary<string, string> Strings
+);
+
+/// <summary>
+/// Phase 5B Extensible Translation Pack loader supporting both standard .json packs
+/// and native CroketWorld .crkwtranslation container files.
+/// </summary>
+public static class TranslationLoader
+{
+    private const string CrkwHeader = "# CRKWTRANSLATION v1";
+
+    public static string GetDefaultTranslationsDirectory()
+    {
+        var candidates = new[]
+        {
+            Path.Combine(Directory.GetCurrentDirectory(), "translations"),
+            Path.Combine(AppContext.BaseDirectory, "translations")
+        };
+        return candidates.FirstOrDefault(Directory.Exists) ?? candidates[0];
+    }
+
+    public static IReadOnlyList<TranslationPack> DiscoverPacks(string? directory = null)
+    {
+        var dir = directory ?? GetDefaultTranslationsDirectory();
+        if (!Directory.Exists(dir))
+            return [];
+
+        var packs = new List<TranslationPack>();
+        foreach (var file in Directory.EnumerateFiles(dir, "*.*", SearchOption.TopDirectoryOnly)
+                     .OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+        {
+            var ext = Path.GetExtension(file).ToLowerInvariant();
+            if (ext is not (".json" or ".crkwtranslation"))
+                continue;
+
+            try
+            {
+                var pack = LoadFromFile(file);
+                if (pack is not null)
+                    packs.Add(pack);
+            }
+            catch
+            {
+                // Skip malformed community packs safely so the app always boots.
+            }
+        }
+
+        return packs;
+    }
+
+    public static TranslationPack? LoadFromFile(string filePath)
+    {
+        if (!File.Exists(filePath))
+            return null;
+
+        var content = File.ReadAllText(filePath, Encoding.UTF8);
+        var ext = Path.GetExtension(filePath).ToLowerInvariant();
+        var fileLocale = Path.GetFileNameWithoutExtension(filePath);
+
+        return ext == ".crkwtranslation"
+            ? ParseCrkwTranslation(content, filePath, fileLocale)
+            : ParseJsonPack(content, filePath, fileLocale);
+    }
+
+    public static TranslationPack ParseCrkwTranslation(string content, string? sourcePath = null, string? defaultLocale = null)
+    {
+        var trimmed = content.TrimStart();
+        if (trimmed.StartsWith('{'))
+        {
+            var jsonPack = ParseJsonPack(trimmed, sourcePath, defaultLocale);
+            return jsonPack with { Format = TranslationPackFormat.CrkwTranslation };
+        }
+
+        string locale = defaultLocale ?? "custom";
+        string displayName = locale;
+        string author = "CroketWorld Community";
+        string version = "1.0.0";
+        string fallback = "en-GB";
+        var dict = new Dictionary<string, string>(StringComparer.Ordinal);
+        bool inBody = false;
+
+        foreach (var rawLine in content.Replace("\r\n", "\n").Split('\n'))
+        {
+            var line = rawLine.Trim();
+            if (string.IsNullOrEmpty(line) || line.StartsWith('#'))
+                continue;
+
+            if (line == "---")
+            {
+                inBody = true;
+                continue;
+            }
+
+            if (!inBody && line.StartsWith('@'))
+            {
+                var colon = line.IndexOf(':');
+                if (colon > 1)
+                {
+                    var metaKey = line[1..colon].Trim().ToLowerInvariant();
+                    var metaVal = line[(colon + 1)..].Trim();
+                    switch (metaKey)
+                    {
+                        case "locale": locale = metaVal; break;
+                        case "name": displayName = metaVal; break;
+                        case "author": author = metaVal; break;
+                        case "version": version = metaVal; break;
+                        case "fallback": fallback = metaVal; break;
+                    }
+                }
+                continue;
+            }
+
+            var eq = line.IndexOf('=');
+            if (eq > 0)
+            {
+                var key = line[..eq].Trim();
+                var val = line[(eq + 1)..].Trim().Replace("\\n", "\n");
+                if (!string.IsNullOrEmpty(key))
+                    dict[key] = val;
+            }
+        }
+
+        return new TranslationPack(
+            LocaleCode: locale,
+            DisplayName: displayName,
+            Author: author,
+            Version: version,
+            FallbackLocale: fallback,
+            Format: TranslationPackFormat.CrkwTranslation,
+            SourceFilePath: sourcePath,
+            Strings: dict);
+    }
+
+    public static TranslationPack ParseJsonPack(string content, string? sourcePath = null, string? defaultLocale = null)
+    {
+        using var doc = JsonDocument.Parse(content);
+        var root = doc.RootElement;
+
+        string locale = root.TryGetProperty("locale", out var locEl) && locEl.ValueKind == JsonValueKind.String
+            ? locEl.GetString()!
+            : defaultLocale ?? "custom";
+        string name = root.TryGetProperty("name", out var nameEl) && nameEl.ValueKind == JsonValueKind.String
+            ? nameEl.GetString()!
+            : locale;
+        string author = root.TryGetProperty("author", out var authEl) && authEl.ValueKind == JsonValueKind.String
+            ? authEl.GetString()!
+            : "Community";
+        string version = root.TryGetProperty("version", out var verEl) && verEl.ValueKind == JsonValueKind.String
+            ? verEl.GetString()!
+            : "1.0.0";
+        string fallback = root.TryGetProperty("fallback", out var fbEl) && fbEl.ValueKind == JsonValueKind.String
+            ? fbEl.GetString()!
+            : "en-GB";
+
+        var dict = new Dictionary<string, string>(StringComparer.Ordinal);
+        var stringsRoot = root.TryGetProperty("strings", out var strEl) && strEl.ValueKind == JsonValueKind.Object
+            ? strEl
+            : root;
+
+        foreach (var prop in stringsRoot.EnumerateObject())
+        {
+            if (prop.Value.ValueKind == JsonValueKind.String &&
+                prop.Name is not ("locale" or "name" or "author" or "version" or "fallback"))
+            {
+                dict[prop.Name] = prop.Value.GetString() ?? "";
+            }
+        }
+
+        return new TranslationPack(
+            LocaleCode: locale,
+            DisplayName: name,
+            Author: author,
+            Version: version,
+            FallbackLocale: fallback,
+            Format: TranslationPackFormat.Json,
+            SourceFilePath: sourcePath,
+            Strings: dict);
+    }
+
+    public static string SerializeToCrkwTranslation(TranslationPack pack)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine(CrkwHeader);
+        sb.AppendLine($"@locale: {pack.LocaleCode}");
+        sb.AppendLine($"@name: {pack.DisplayName}");
+        sb.AppendLine($"@author: {pack.Author}");
+        sb.AppendLine($"@version: {pack.Version}");
+        sb.AppendLine($"@fallback: {pack.FallbackLocale}");
+        sb.AppendLine("---");
+        foreach (var kv in pack.Strings.OrderBy(k => k.Key, StringComparer.Ordinal))
+        {
+            var escaped = kv.Value.Replace("\r\n", "\n").Replace("\n", "\\n");
+            sb.AppendLine($"{kv.Key} = {escaped}");
+        }
+        return sb.ToString();
+    }
+
+    public static string SerializeToJson(TranslationPack pack)
+    {
+        var payload = new
+        {
+            locale = pack.LocaleCode,
+            name = pack.DisplayName,
+            author = pack.Author,
+            version = pack.Version,
+            fallback = pack.FallbackLocale,
+            strings = pack.Strings.OrderBy(k => k.Key, StringComparer.Ordinal).ToDictionary(k => k.Key, v => v.Value)
+        };
+        return JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
+    }
+}

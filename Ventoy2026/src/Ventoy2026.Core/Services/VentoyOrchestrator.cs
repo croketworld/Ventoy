@@ -15,17 +15,23 @@ public sealed class VentoyOrchestrator
     public IDriveDetector DriveDetector { get; }
     public IVentoyBackend Backend { get; }
     public IVentoyImageManager ImageManager { get; }
+    public IUnattendedService Unattended { get; }
+    public IIsoCatalogService IsoCatalog { get; }
 
     public VentoyOrchestrator(
         LocalizationService? localization = null,
         IDriveDetector? driveDetector = null,
         IVentoyBackend? backend = null,
-        IVentoyImageManager? imageManager = null)
+        IVentoyImageManager? imageManager = null,
+        IUnattendedService? unattended = null,
+        IIsoCatalogService? isoCatalog = null)
     {
         Localization = localization ?? new LocalizationService();
         DriveDetector = driveDetector ?? CreatePlatformDetector();
         Backend = backend ?? new ExistingVentoyBackend(Localization);
         ImageManager = imageManager ?? new VentoyImageManager(Localization);
+        Unattended = unattended ?? new UnattendedService(Localization);
+        IsoCatalog = isoCatalog ?? new IsoCatalogService(Localization, ImageManager);
     }
 
     public static IDriveDetector CreatePlatformDetector() =>
@@ -94,4 +100,27 @@ public sealed class VentoyOrchestrator
 
     public string BuildVentoyJsonPreview(VentoyBootMenuConfig config) =>
         ImageManager.BuildVentoyJsonPreview(config);
+
+    public string GenerateUnattendedScript(UnattendedProfile profile) =>
+        Unattended.GenerateScriptContent(profile);
+
+    public Task<IReadOnlyList<UnattendedAssignment>> ListUnattendedAsync(
+        UsbDriveInfo drive,
+        CancellationToken ct = default) =>
+        Unattended.ListAssignmentsAsync(drive, ct);
+
+    public Task<OperationResult> CreateUnattendedAsync(
+        UsbDriveInfo drive,
+        UnattendedProfile profile,
+        bool dryRun = false,
+        CancellationToken ct = default) =>
+        Unattended.CreateAndAssignAsync(drive, profile, dryRun, ct);
+
+    public Task<OperationResult> RemoveUnattendedAsync(
+        UsbDriveInfo drive,
+        string relativeImagePath,
+        bool deleteScriptFile = true,
+        bool dryRun = false,
+        CancellationToken ct = default) =>
+        Unattended.RemoveAssignmentAsync(drive, relativeImagePath, deleteScriptFile, dryRun, ct);
 }

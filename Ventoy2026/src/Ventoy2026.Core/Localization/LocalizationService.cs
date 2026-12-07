@@ -11,10 +11,80 @@ public enum AppLanguage
 public sealed class LocalizationService
 {
     public AppLanguage CurrentLanguage { get; private set; }
+    public string CurrentLocaleCode { get; private set; }
+    private readonly Dictionary<string, TranslationPack> _packs = new(StringComparer.OrdinalIgnoreCase);
 
-    public LocalizationService(AppLanguage? initialLanguage = null)
+    public IReadOnlyList<TranslationPack> AvailablePacks =>
+        _packs.Values
+            .OrderBy(p => p.Format == TranslationPackFormat.BuiltIn ? 0 : 1)
+            .ThenBy(p => p.LocaleCode, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    public LocalizationService(AppLanguage? initialLanguage = null, string? translationsDirectory = null)
     {
+        RegisterBuiltInPacks();
+        ReloadExternalPacks(translationsDirectory);
+
         CurrentLanguage = initialLanguage ?? DetectSystemLanguage();
+        CurrentLocaleCode = CurrentLanguage == AppLanguage.Spanish ? "es-ES" : "en-GB";
+    }
+
+    private void RegisterBuiltInPacks()
+    {
+        _packs["es-ES"] = new TranslationPack(
+            "es-ES", "Español (España)", "CroketWorld", "2026.8", "en-GB",
+            TranslationPackFormat.BuiltIn, null, Spanish);
+        _packs["en-GB"] = new TranslationPack(
+            "en-GB", "English (UK)", "CroketWorld", "2026.8", "es-ES",
+            TranslationPackFormat.BuiltIn, null, English);
+    }
+
+    public int ReloadExternalPacks(string? directory = null)
+    {
+        var loaded = 0;
+        foreach (var pack in TranslationLoader.DiscoverPacks(directory))
+        {
+            _packs[pack.LocaleCode] = pack;
+            loaded++;
+        }
+        return loaded;
+    }
+
+    public TranslationPack ImportExternalPack(string sourceFilePath, string? targetDirectory = null)
+    {
+        var pack = TranslationLoader.LoadFromFile(sourceFilePath)
+            ?? throw new FileNotFoundException($"Translation file not found: {sourceFilePath}");
+
+        var dir = targetDirectory ?? TranslationLoader.GetDefaultTranslationsDirectory();
+        Directory.CreateDirectory(dir);
+        var ext = Path.GetExtension(sourceFilePath).ToLowerInvariant();
+        if (ext is not (".json" or ".crkwtranslation"))
+            ext = ".crkwtranslation";
+
+        var destPath = Path.Combine(dir, $"{pack.LocaleCode}{ext}");
+        File.Copy(sourceFilePath, destPath, overwrite: true);
+
+        var stored = pack with { SourceFilePath = destPath };
+        _packs[stored.LocaleCode] = stored;
+        return stored;
+    }
+
+    public string ExportPack(string localeCode, string outputPath)
+    {
+        if (!_packs.TryGetValue(localeCode, out var pack))
+            throw new KeyNotFoundException($"Unknown locale '{localeCode}'.");
+
+        var ext = Path.GetExtension(outputPath).ToLowerInvariant();
+        var serialized = ext == ".json"
+            ? TranslationLoader.SerializeToJson(pack)
+            : TranslationLoader.SerializeToCrkwTranslation(pack);
+
+        var dir = Path.GetDirectoryName(outputPath);
+        if (!string.IsNullOrWhiteSpace(dir))
+            Directory.CreateDirectory(dir);
+
+        File.WriteAllText(outputPath, serialized);
+        return outputPath;
     }
 
     public static AppLanguage DetectSystemLanguage()
@@ -28,31 +98,73 @@ public sealed class LocalizationService
     public void SetLanguage(AppLanguage language)
     {
         CurrentLanguage = language;
+        CurrentLocaleCode = language == AppLanguage.Spanish ? "es-ES" : "en-GB";
     }
 
     public bool TrySetLanguage(string? code)
     {
         if (string.IsNullOrWhiteSpace(code)) return false;
-        var norm = code.Trim().ToLowerInvariant();
-        if (norm is "es" or "es-es" or "spanish" or "español")
+        var norm = code.Trim();
+
+        if (_packs.TryGetValue(norm, out var exact))
         {
-            CurrentLanguage = AppLanguage.Spanish;
+            CurrentLocaleCode = exact.LocaleCode;
+            CurrentLanguage = exact.LocaleCode.StartsWith("es", StringComparison.OrdinalIgnoreCase)
+                ? AppLanguage.Spanish
+                : AppLanguage.English;
             return true;
         }
-        if (norm is "en" or "en-us" or "en-gb" or "english" or "inglés")
+
+        var lower = norm.ToLowerInvariant();
+        if (lower is "es" or "es-es" or "spanish" or "español")
         {
-            CurrentLanguage = AppLanguage.English;
+            SetLanguage(AppLanguage.Spanish);
             return true;
         }
+        if (lower is "en" or "en-us" or "en-gb" or "english" or "inglés")
+        {
+            SetLanguage(AppLanguage.English);
+            return true;
+        }
+
+        var prefixMatch = _packs.Values.FirstOrDefault(p =>
+            p.LocaleCode.StartsWith(lower, StringComparison.OrdinalIgnoreCase));
+        if (prefixMatch is not null)
+        {
+            CurrentLocaleCode = prefixMatch.LocaleCode;
+            CurrentLanguage = prefixMatch.FallbackLocale.StartsWith("es", StringComparison.OrdinalIgnoreCase)
+                ? AppLanguage.Spanish
+                : AppLanguage.English;
+            return true;
+        }
+
         return false;
     }
 
     public string T(string key, params object[] args)
     {
-        var table = CurrentLanguage == AppLanguage.Spanish ? Spanish : English;
-        var template = table.TryGetValue(key, out var val)
-            ? val
-            : English.TryGetValue(key, out var fallback) ? fallback : key;
+        string? template = null;
+
+        if (_packs.TryGetValue(CurrentLocaleCode, out var activePack))
+        {
+            if (activePack.Strings.TryGetValue(key, out var val))
+            {
+                template = val;
+            }
+            else if (_packs.TryGetValue(activePack.FallbackLocale, out var fbPack) &&
+                     fbPack.Strings.TryGetValue(key, out var fbVal))
+            {
+                template = fbVal;
+            }
+        }
+
+        if (template is null)
+        {
+            var table = CurrentLanguage == AppLanguage.Spanish ? Spanish : English;
+            template = table.TryGetValue(key, out var val)
+                ? val
+                : English.TryGetValue(key, out var fallback) ? fallback : key;
+        }
 
         return args.Length > 0 ? string.Format(CultureInfo.InvariantCulture, template, args) : template;
     }
@@ -67,7 +179,10 @@ public sealed class LocalizationService
         ["menu.main.install"] = "Instalar",
         ["menu.main.update"] = "Actualizar",
         ["menu.main.images"] = "Imágenes ISO y orden del menú de arranque",
-        ["menu.main.language"] = "Idioma",
+        ["menu.main.unattended"] = "Instalaciones desatendidas (auto_install)",
+        ["menu.main.catalog"] = "Descargar ISOs oficiales (repositorios)",
+        ["menu.main.repair"] = "ISO de reparación IT & Soporte (croket.tech)",
+        ["menu.main.language"] = "Idioma (.json / .crkwtranslation)",
         ["menu.main.help"] = "Ayuda",
         ["menu.main.exit"] = "Salir",
         ["menu.prompt"] = "Selecciona una opción",
@@ -189,6 +304,37 @@ public sealed class LocalizationService
         ["menu_order.saved"] = "Configuración de orden y menú guardada en {0}/ventoy/ventoy.json.",
         ["menu_order.json_header"] = "VISTA PREVIA DE /ventoy/ventoy.json — {0}",
 
+        ["unattended.header"] = "INSTALACIONES DESATENDIDAS (AUTO_INSTALL) — {0}",
+        ["unattended.hub.list"] = "Ver perfiles desatendidos asignados",
+        ["unattended.hub.create"] = "Crear y asignar perfil desatendido a una imagen ISO",
+        ["unattended.hub.remove"] = "Eliminar asignación desatendida",
+        ["unattended.empty"] = "No hay scripts de instalación desatendida configurados en este pendrive.",
+        ["unattended.pick_iso"] = "Selecciona la imagen ISO a la que vincular el script desatendido:",
+        ["unattended.pick_os"] = "Selecciona el sistema operativo de la plantilla:",
+        ["unattended.prompt_host"] = "Nombre del equipo (hostname) [CROKET-PC]",
+        ["unattended.prompt_user"] = "Usuario administrador [croket]",
+        ["unattended.prompt_pass"] = "Contraseña inicial [ChangeMe2026!]",
+        ["unattended.prompt_locale"] = "Idioma / Locale (ej. es-ES, en-GB) [es-ES]",
+        ["unattended.prompt_kb"] = "Distribución de teclado (ej. es, gb, us) [es]",
+        ["unattended.prompt_key"] = "Clave de producto Windows (opcional, Enter para omitir)",
+        ["unattended.prompt_bypass"] = "¿Omitir requisitos TPM/SecureBoot/RAM en Windows 11? (Y/N) [Y]",
+        ["unattended.prompt_ssh"] = "¿Activar servidor OpenSSH automáticamente? (Y/N) [Y]",
+        ["unattended.created"] = "Plantilla '{0}' generada y vinculada a '{1}' en /ventoy/ventoy.json (auto_install).",
+        ["unattended.removed"] = "Instalación desatendida eliminada para '{0}'.",
+        ["unattended.not_found"] = "No existe ninguna asignación auto_install para '{0}'.",
+
+        ["catalog.header"] = "DESCARGAR IMÁGENES ISO OFICIALES — {0}",
+        ["catalog.downloading"] = "Descargando {0} ({1}/{2})...",
+        ["catalog.verified"] = "SHA-256 verificado para {0}.",
+        ["catalog.completed"] = "{0} imagen(es) oficial(es) descargadas e insertadas en el orden de {1}.",
+        ["catalog.pick_ids"] = "Introduce los números separados por coma en el orden deseado (ej. 1,3,2) o 0 para volver",
+        ["catalog.pick_pos"] = "Posición de inserción en el menú Ventoy: 1=Al inicio (#1), 2=Al final [2]",
+        ["repair.header"] = "ISO DE REPARACIÓN IT (FASE 8) Y SOPORTE BOOTABLE (FASE 7) — {0}",
+        ["repair.install_it"] = "Instalar ISO de reparación y mantenimiento IT de serie (CroketWorld-IT-Repair-2026.iso)",
+        ["repair.install_support"] = "Instalar ISO bootable de Soporte (.NET 11 -> support.croket.tech, tecla F8 en Ventoy)",
+        ["lang.import_prompt"] = "Ruta de archivo .json o .crkwtranslation a importar (o 0 para volver)",
+        ["lang.imported"] = "Paquete de idioma '{0}' ({1}) importado y activado.",
+
         ["help.header"] = "GUÍA DE USO Y COMANDOS CLI",
         ["help.body"] = """
 Ventoy 2026 by CroketWorld permite instalar/actualizar Ventoy, copiar archivos de imagen y configurar el orden de carga del menú de Ventoy en Windows y Linux.
@@ -237,15 +383,38 @@ COMANDOS DE LÍNEA DE ARGUMENTOS:
   ventoy2026 menu alias --drive <E:|/dev/sdb> --image </archivo.iso> --alias "Ubuntu 24.04 LTS"
       Define un nombre amigable para una imagen en el menú de arranque de Ventoy.
 
+  ventoy2026 unattended list --drive <E:|/dev/sdb> [--json]
+      Lista las plantillas de instalación desatendida (auto_install) asignadas en el pendrive.
+
+  ventoy2026 unattended create --drive <E:|/dev/sdb> --image </win11.iso> --os <win11|win10|ubuntu|debian|fedora> [opciones]
+      Genera el script desatendido en /ventoy/scripts/ y lo vincula en /ventoy/ventoy.json (auto_install).
+      Opciones: --hostname, --user, --password, --locale, --keyboard, --tz, --product-key, --no-bypass-win11, --no-ssh, --timeout
+
+  ventoy2026 unattended remove --drive <E:|/dev/sdb> --image </win11.iso> [--yes] [--dry-run]
+      Elimina la asignación auto_install de la imagen y su plantilla asociada.
+
+  ventoy2026 catalog list [--category <windows|linux|rescue|croket>] [--json]
+      Lista las imágenes ISO oficiales disponibles para descarga directa.
+
+  ventoy2026 catalog download --drive <E:|/dev/sdb> --ids <id1,id2> [--position top|bottom] [--folder ISO] [--dry-run] [--json-progress]
+      Descarga las ISOs oficiales con verificación SHA-256 y las inserta en el orden deseado del menú Ventoy.
+
+  ventoy2026 lang list [--json] | lang import --file <pack.json|.crkwtranslation> | lang export --code <es-ES> --out <ruta>
+      Gestiona paquetes de idioma externos (.json y .crkwtranslation).
+
+  ventoy2026 repair install --drive <E:|/dev/sdb> [--include-support] [--dry-run] [--json-progress]
+      Instala la ISO de reparación y mantenimiento IT de serie y opcionalmente la ISO bootable de Soporte (F8).
+
 OPCIONES GLOBALES:
-  --lang <es|en>    Fuerza el idioma de la consola
-  -h, --help        Muestra esta guía de ayuda
-  -v, --version     Muestra la versión de Ventoy 2026
+  --lang <es-ES|en-GB|fr-FR|pt-BR|...>  Fuerza el idioma de la consola
+  -h, --help                            Muestra esta guía de ayuda
+  -v, --version                         Muestra la versión de Ventoy 2026
 
 EJEMPLOS:
   ventoy2026 install --drive E: --partition gpt --fs exfat --cluster 64kb --reserve 1gb
   ventoy2026 images add --drive E: --file C:\ISOs\ubuntu-24.04.iso --alias "Ubuntu 24.04 LTS"
   ventoy2026 menu order --drive E: --images "/Windows11.iso,/ubuntu-24.04.iso" --default "/Windows11.iso" --timeout 10
+  ventoy2026 unattended create --drive E: --image /Windows11.iso --os win11 --hostname CROKET-PC --user croket --locale es-ES
   ventoy2026 update --all --yes
 """,
         ["cli.error.missing_drive"] = "Debes especificar un pendrive con --drive <E:|/dev/sdb>.",
@@ -267,7 +436,10 @@ EJEMPLOS:
         ["menu.main.install"] = "Install",
         ["menu.main.update"] = "Update",
         ["menu.main.images"] = "ISO Images & Boot Menu Order",
-        ["menu.main.language"] = "Language",
+        ["menu.main.unattended"] = "Unattended Installations (auto_install)",
+        ["menu.main.catalog"] = "Download Official ISOs (repositories)",
+        ["menu.main.repair"] = "IT Repair ISO & Boot Support (croket.tech)",
+        ["menu.main.language"] = "Language (.json / .crkwtranslation)",
         ["menu.main.help"] = "Help",
         ["menu.main.exit"] = "Exit",
         ["menu.prompt"] = "Select an option",
@@ -389,6 +561,37 @@ EJEMPLOS:
         ["menu_order.saved"] = "Boot order and menu settings saved to {0}/ventoy/ventoy.json.",
         ["menu_order.json_header"] = "PREVIEW OF /ventoy/ventoy.json — {0}",
 
+        ["unattended.header"] = "UNATTENDED INSTALLATIONS (AUTO_INSTALL) — {0}",
+        ["unattended.hub.list"] = "View assigned unattended profiles",
+        ["unattended.hub.create"] = "Create & attach unattended profile to an ISO",
+        ["unattended.hub.remove"] = "Remove unattended assignment",
+        ["unattended.empty"] = "No unattended installation scripts are configured on this USB drive.",
+        ["unattended.pick_iso"] = "Select the ISO image to bind the unattended script to:",
+        ["unattended.pick_os"] = "Select the target OS template family:",
+        ["unattended.prompt_host"] = "Computer hostname [CROKET-PC]",
+        ["unattended.prompt_user"] = "Administrator username [croket]",
+        ["unattended.prompt_pass"] = "Initial password [ChangeMe2026!]",
+        ["unattended.prompt_locale"] = "Locale (e.g. es-ES, en-GB) [en-GB]",
+        ["unattended.prompt_kb"] = "Keyboard layout (e.g. es, gb, us) [gb]",
+        ["unattended.prompt_key"] = "Windows product key (optional, press Enter to skip)",
+        ["unattended.prompt_bypass"] = "Bypass Windows 11 TPM/SecureBoot/RAM checks? (Y/N) [Y]",
+        ["unattended.prompt_ssh"] = "Enable OpenSSH server automatically? (Y/N) [Y]",
+        ["unattended.created"] = "Template '{0}' generated and linked to '{1}' in /ventoy/ventoy.json (auto_install).",
+        ["unattended.removed"] = "Unattended installation removed for '{0}'.",
+        ["unattended.not_found"] = "No auto_install binding found for '{0}'.",
+
+        ["catalog.header"] = "DOWNLOAD OFFICIAL OS ISO IMAGES — {0}",
+        ["catalog.downloading"] = "Downloading {0} ({1}/{2})...",
+        ["catalog.verified"] = "SHA-256 verified for {0}.",
+        ["catalog.completed"] = "{0} official ISO(s) downloaded and inserted into {1} boot menu order.",
+        ["catalog.pick_ids"] = "Enter comma-separated numbers in desired boot order (e.g. 1,3,2) or 0 to go back",
+        ["catalog.pick_pos"] = "Insertion position in Ventoy menu: 1=Top (#1), 2=Bottom [2]",
+        ["repair.header"] = "DEFAULT IT REPAIR ISO (PHASE 8) & BOOT SUPPORT ISO (PHASE 7) — {0}",
+        ["repair.install_it"] = "Install bundled IT Repair & Maintenance ISO (CroketWorld-IT-Repair-2026.iso)",
+        ["repair.install_support"] = "Install bootable Support ISO (.NET 11 -> support.croket.tech, Ventoy F8 hotkey)",
+        ["lang.import_prompt"] = "Path to .json or .crkwtranslation file to import (or 0 to go back)",
+        ["lang.imported"] = "Language pack '{0}' ({1}) imported and activated.",
+
         ["help.header"] = "USAGE GUIDE & CLI COMMANDS",
         ["help.body"] = """
 Ventoy 2026 by CroketWorld installs/updates Ventoy, copies bootable images, and configures the Ventoy boot menu load order across Windows and Linux.
@@ -437,15 +640,38 @@ COMMAND-LINE ARGUMENTS:
   ventoy2026 menu alias --drive <E:|/dev/sdb> --image </file.iso> --alias "Ubuntu 24.04 LTS"
       Assigns a friendly display alias to an image in the Ventoy boot menu.
 
+  ventoy2026 unattended list --drive <E:|/dev/sdb> [--json]
+      Lists configured unattended installation profiles (auto_install) on the USB drive.
+
+  ventoy2026 unattended create --drive <E:|/dev/sdb> --image </win11.iso> --os <win11|win10|ubuntu|debian|fedora> [options]
+      Generates the unattended script in /ventoy/scripts/ and binds it in /ventoy/ventoy.json (auto_install).
+      Options: --hostname, --user, --password, --locale, --keyboard, --tz, --product-key, --no-bypass-win11, --no-ssh, --timeout
+
+  ventoy2026 unattended remove --drive <E:|/dev/sdb> --image </win11.iso> [--yes] [--dry-run]
+      Removes the auto_install binding and associated script for the target image.
+
+  ventoy2026 catalog list [--category <windows|linux|rescue|croket>] [--json]
+      Lists curated official OS ISO images available for direct download.
+
+  ventoy2026 catalog download --drive <E:|/dev/sdb> --ids <id1,id2> [--position top|bottom] [--folder ISO] [--dry-run] [--json-progress]
+      Downloads official ISOs with SHA-256 verification and inserts them into the desired Ventoy menu order.
+
+  ventoy2026 lang list [--json] | lang import --file <pack.json|.crkwtranslation> | lang export --code <en-GB> --out <path>
+      Manages external language packs (.json and .crkwtranslation).
+
+  ventoy2026 repair install --drive <E:|/dev/sdb> [--include-support] [--dry-run] [--json-progress]
+      Installs the bundled default IT Repair & Maintenance ISO and optionally the bootable Support ISO (F8).
+
 GLOBAL OPTIONS:
-  --lang <es|en>    Override console language
-  -h, --help        Display this help guide
-  -v, --version     Show Ventoy 2026 version
+  --lang <es-ES|en-GB|fr-FR|pt-BR|...>  Override console language
+  -h, --help                            Display this help guide
+  -v, --version                         Show Ventoy 2026 version
 
 EXAMPLES:
   ventoy2026 install --drive E: --partition gpt --fs exfat --cluster 64kb --reserve 1gb
   ventoy2026 images add --drive E: --file C:\ISOs\ubuntu-24.04.iso --alias "Ubuntu 24.04 LTS"
   ventoy2026 menu order --drive E: --images "/Windows11.iso,/ubuntu-24.04.iso" --default "/Windows11.iso" --timeout 10
+  ventoy2026 unattended create --drive E: --image /Windows11.iso --os win11 --hostname CROKET-PC --user croket --locale en-GB
   ventoy2026 update --all --yes
 """,
         ["cli.error.missing_drive"] = "You must specify a drive with --drive <E:|/dev/sdb>.",

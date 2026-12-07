@@ -1,0 +1,28 @@
+{
+  "locale": "fr-FR",
+  "name": "Français (France)",
+  "author": "CroketWorld Community",
+  "version": "1.0.0",
+  "fallback": "en-GB",
+  "strings": {
+    "app.title": "Ventoy 2026 by CroketWorld",
+    "app.subtitle": "Console multiplateforme Windows & Linux (.NET 11)",
+    "menu.main.header": "MENU PRINCIPAL",
+    "menu.main.install": "Installer",
+    "menu.main.update": "Mettre à jour",
+    "menu.main.images": "Images ISO et ordre du menu de démarrage",
+    "menu.main.unattended": "Installations sans assistance (auto_install)",
+    "menu.main.catalog": "Télécharger des ISOs officielles (dépôts)",
+    "menu.main.repair": "ISO de réparation et maintenance IT (incluse)",
+    "menu.main.language": "Langue (.json / .crkwtranslation)",
+    "menu.main.help": "Aide",
+    "menu.main.exit": "Quitter",
+    "menu.prompt": "Sélectionnez une option",
+    "menu.back": "Retour",
+    "menu.refresh": "Actualiser la liste des clés USB",
+    "lang.header": "SÉLECTIONNER LA LANGUE",
+    "lang.changed": "Langue changée en Français (France).",
+    "drive.installed_tag": "installé",
+    "update.all": "Tout mettre à jour"
+  }
+}

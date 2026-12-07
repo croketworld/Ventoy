@@ -288,6 +288,178 @@ public sealed class VentoyCliClient
         return await RunSingleResultAsync(args, onCommandPreview, ct);
     }
 
+    public async Task<IReadOnlyList<UnattendedAssignment>> ListUnattendedAsync(
+        string driveLetter,
+        string lang = "es",
+        Action<string>? onCommandPreview = null,
+        CancellationToken ct = default)
+    {
+        var args = new List<string> { "unattended", "list", "--drive", driveLetter, "--json", "--lang", lang };
+        var (exitCode, stdout, _) = await RunCaptureAsync(args, onCommandPreview, ct);
+        if (exitCode != 0 || string.IsNullOrWhiteSpace(stdout))
+        {
+            return [];
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<List<UnattendedAssignment>>(stdout.Trim(), JsonOptions) ?? [];
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    public async Task<OperationResult> CreateUnattendedAsync(
+        string driveLetter,
+        UnattendedProfile profile,
+        bool dryRun,
+        string lang,
+        Action<string>? onCommandPreview = null,
+        CancellationToken ct = default)
+    {
+        var osToken = profile.OsFamily switch
+        {
+            UnattendedOsFamily.Windows11 => "win11",
+            UnattendedOsFamily.Windows10 => "win10",
+            UnattendedOsFamily.UbuntuAutoinstall => "ubuntu",
+            UnattendedOsFamily.DebianPreseed => "debian",
+            UnattendedOsFamily.FedoraKickstart => "fedora",
+            _ => "win11"
+        };
+
+        var args = new List<string>
+        {
+            "unattended", "create",
+            "--drive", driveLetter,
+            "--image", profile.TargetImagePath,
+            "--os", osToken,
+            "--hostname", profile.ComputerName,
+            "--user", profile.Username,
+            "--password", profile.Password,
+            "--locale", profile.Locale,
+            "--keyboard", profile.KeyboardLayout,
+            "--timeout", Math.Max(0, profile.TimeoutSeconds).ToString(),
+            "--json",
+            "--lang", lang
+        };
+
+        if (!string.IsNullOrWhiteSpace(profile.ProductKey))
+        {
+            args.Add("--product-key");
+            args.Add(profile.ProductKey.Trim());
+        }
+
+        if (!profile.BypassWin11Requirements) args.Add("--no-bypass-win11");
+        if (!profile.EnableSsh) args.Add("--no-ssh");
+        if (dryRun) args.Add("--dry-run");
+
+        return await RunSingleResultAsync(args, onCommandPreview, ct);
+    }
+
+    public async Task<OperationResult> RemoveUnattendedAsync(
+        string driveLetter,
+        string relativeImagePath,
+        bool dryRun,
+        string lang,
+        Action<string>? onCommandPreview = null,
+        CancellationToken ct = default)
+    {
+        var args = new List<string>
+        {
+            "unattended", "remove",
+            "--drive", driveLetter,
+            "--image", relativeImagePath,
+            "--yes",
+            "--json",
+            "--lang", lang
+        };
+        if (dryRun) args.Add("--dry-run");
+
+        return await RunSingleResultAsync(args, onCommandPreview, ct);
+    }
+
+    public async Task<IReadOnlyList<OfficialIsoEntry>> ListCatalogAsync(
+        string? category = null,
+        string lang = "es-ES",
+        Action<string>? onCommandPreview = null,
+        CancellationToken ct = default)
+    {
+        var args = new List<string> { "catalog", "list", "--json", "--lang", lang };
+        if (!string.IsNullOrWhiteSpace(category))
+        {
+            args.Add("--category");
+            args.Add(category);
+        }
+
+        var (exitCode, stdout, _) = await RunCaptureAsync(args, onCommandPreview, ct);
+        if (exitCode != 0 || string.IsNullOrWhiteSpace(stdout)) return [];
+        try
+        {
+            return JsonSerializer.Deserialize<List<OfficialIsoEntry>>(stdout.Trim(), JsonOptions) ?? [];
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    public Task<OperationResult> DownloadCatalogAsync(
+        string driveLetter,
+        IReadOnlyList<string> orderedIds,
+        string position,
+        string folder,
+        bool dryRun,
+        string lang,
+        IProgress<OperationProgress>? progress = null,
+        Action<string>? onCommandPreview = null,
+        CancellationToken ct = default)
+    {
+        var args = new List<string>
+        {
+            "catalog", "download",
+            "--drive", driveLetter,
+            "--ids", string.Join(",", orderedIds),
+            "--position", position,
+            "--folder", folder,
+            "--lang", lang,
+            "--json-progress"
+        };
+        if (dryRun) args.Add("--dry-run");
+        return RunStreamingOperationAsync(args, progress, onCommandPreview, ct);
+    }
+
+    public Task<OperationResult> ImportTranslationAsync(
+        string filePath,
+        Action<string>? onCommandPreview = null,
+        CancellationToken ct = default)
+    {
+        var args = new List<string> { "lang", "import", "--file", filePath, "--json" };
+        return RunSingleResultAsync(args, onCommandPreview, ct);
+    }
+
+    public Task<OperationResult> InstallItRepairIsoAsync(
+        string driveLetter,
+        bool includeSupportIso,
+        bool dryRun,
+        string lang,
+        IProgress<OperationProgress>? progress = null,
+        Action<string>? onCommandPreview = null,
+        CancellationToken ct = default)
+    {
+        var args = new List<string>
+        {
+            "repair", "install",
+            "--drive", driveLetter,
+            "--lang", lang,
+            "--json-progress"
+        };
+        if (includeSupportIso) args.Add("--include-support");
+        if (dryRun) args.Add("--dry-run");
+        return RunStreamingOperationAsync(args, progress, onCommandPreview, ct);
+    }
+
     public string FormatCommandPreview(IEnumerable<string> args)
     {
         var sb = new StringBuilder();

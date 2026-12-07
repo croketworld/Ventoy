@@ -1,0 +1,266 @@
+using Ventoy2026.Cli.Cli;
+using Ventoy2026.Cli.Ui;
+using Ventoy2026.Core.Localization;
+using Ventoy2026.Core.Models;
+using Ventoy2026.Core.Services;
+using Xunit;
+
+namespace Ventoy2026.Tests;
+
+public sealed class CommandLineParserAndExecutorTests
+{
+    [Fact]
+    public void Parse_NoArgs_ReturnsInteractiveMode()
+    {
+        var cmd = CommandLineParser.Parse([]);
+
+        Assert.Equal(CliCommandKind.Interactive, cmd.Kind);
+        Assert.Equal(PartitionStyle.Mbr, cmd.PartitionStyle);
+        Assert.Equal(FileSystemType.ExFat, cmd.FileSystem);
+        Assert.True(cmd.Align4Kb);
+    }
+
+    [Fact]
+    public void Parse_InstallCommand_MapsAllOptionsCorrectly()
+    {
+        var cmd = CommandLineParser.Parse([
+            "install",
+            "--drive", "E:",
+            "--partition", "gpt",
+            "--fs", "ntfs",
+            "--cluster", "64kb",
+            "--reserve", "1gb",
+            "--align4k", "false",
+            "--no-secure-boot",
+            "--label", "CroketVentoy",
+            "--yes",
+            "--dry-run",
+            "--json-progress",
+            "--lang", "en-GB"
+        ]);
+
+        Assert.Equal(CliCommandKind.Install, cmd.Kind);
+        Assert.Equal("E:", cmd.DriveTarget);
+        Assert.Equal(PartitionStyle.Gpt, cmd.PartitionStyle);
+        Assert.Equal(FileSystemType.Ntfs, cmd.FileSystem);
+        Assert.Equal("64kb", cmd.ClusterSize.Key);
+        Assert.Equal(1024, cmd.ReservedSpaceMb);
+        Assert.False(cmd.Align4Kb);
+        Assert.False(cmd.SecureBoot);
+        Assert.Equal("CroketVentoy", cmd.VolumeLabel);
+        Assert.True(cmd.AutoConfirm);
+        Assert.True(cmd.DryRun);
+        Assert.True(cmd.JsonOutput);
+        Assert.Equal("en-GB", cmd.LanguageOverride);
+    }
+
+    [Fact]
+    public void Parse_Phase2MenuOrderAndAlias_NormalizesPathsAndSettings()
+    {
+        var orderCmd = CommandLineParser.Parse([
+            "menu", "order",
+            "--drive", "/dev/sdb",
+            "--images", @"Windows11.iso,ISO\ubuntu.iso",
+            "--default", "Windows11.iso",
+            "--timeout", "15",
+            "--mode", "tree"
+        ]);
+
+        Assert.Equal(CliCommandKind.MenuOrder, orderCmd.Kind);
+        Assert.Equal(["/Windows11.iso", "/ISO/ubuntu.iso"], orderCmd.OrderedImages);
+        Assert.Equal("Windows11.iso", orderCmd.DefaultImage);
+        Assert.Equal(15, orderCmd.MenuTimeoutSeconds);
+        Assert.Equal(VentoyMenuMode.TreeView, orderCmd.MenuMode);
+    }
+
+    [Fact]
+    public void Parse_Phase4UnattendedCreate_MapsWindowsAndLinuxOptions()
+    {
+        var cmd = CommandLineParser.Parse([
+            "unattended", "create",
+            "--drive", "E:",
+            "--image", "/Win11.iso",
+            "--os", "win11",
+            "--hostname", "KORA-PC",
+            "--user", "admin",
+            "--password", "Secret!",
+            "--locale", "es-ES",
+            "--keyboard", "es",
+            "--no-bypass-win11",
+            "--no-ssh",
+            "--timeout", "12"
+        ]);
+
+        Assert.Equal(CliCommandKind.UnattendedCreate, cmd.Kind);
+        Assert.Equal(UnattendedOsFamily.Windows11, cmd.UnattendedOsFamily);
+        Assert.Equal("KORA-PC", cmd.ComputerName);
+        Assert.Equal("admin", cmd.Username);
+        Assert.False(cmd.BypassWin11Requirements);
+        Assert.False(cmd.EnableSsh);
+        Assert.Equal(12, cmd.MenuTimeoutSeconds);
+    }
+
+    [Fact]
+    public void Parse_Phase5To8Commands_CatalogLangAndRepair()
+    {
+        var catCmd = CommandLineParser.Parse([
+            "catalog", "download",
+            "--drive", "E:",
+            "--ids", "ubuntu-24.04-desktop,debian-12-netinst",
+            "--position", "top",
+            "--no-sha256",
+            "--dry-run"
+        ]);
+        Assert.Equal(CliCommandKind.CatalogDownload, catCmd.Kind);
+        Assert.Equal(["ubuntu-24.04-desktop", "debian-12-netinst"], catCmd.CatalogIds);
+        Assert.Equal(IsoInsertPosition.Top, catCmd.CatalogInsertPosition);
+        Assert.False(catCmd.VerifySha256);
+        Assert.True(catCmd.DryRun);
+
+        var langCmd = CommandLineParser.Parse([
+            "lang", "export",
+            "--code", "es-ES",
+            "--output", "./es-ES.crkwtranslation"
+        ]);
+        Assert.Equal(CliCommandKind.LangExport, langCmd.Kind);
+        Assert.Equal("es-ES", langCmd.TranslationCode);
+        Assert.Equal("./es-ES.crkwtranslation", langCmd.OutputFilePath);
+
+        var repairCmd = CommandLineParser.Parse([
+            "repair", "install",
+            "--drive", "E:",
+            "--include-support",
+            "--dry-run"
+        ]);
+        Assert.Equal(CliCommandKind.RepairInstall, repairCmd.Kind);
+        Assert.True(repairCmd.IncludeSupportIso);
+        Assert.True(repairCmd.DryRun);
+    }
+
+    [Theory]
+    [InlineData("unknown-cmd")]
+    [InlineData("images")]
+    [InlineData("install --partition invalid")]
+    [InlineData("install --fs invalidfs")]
+    [InlineData("install --cluster 99kb")]
+    [InlineData("install --reserve nope")]
+    [InlineData("menu order --timeout -5")]
+    [InlineData("unattended create --os dos")]
+    public void Parse_InvalidArguments_ReturnsErrorCommand(string rawArgs)
+    {
+        var cmd = CommandLineParser.Parse(rawArgs.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
+        Assert.Equal(CliCommandKind.Error, cmd.Kind);
+        Assert.False(string.IsNullOrWhiteSpace(cmd.ErrorMessage));
+    }
+
+    [Fact]
+    public async Task CommandExecutor_ExecutesListInstallAndUpdateAllWithFakeDependencies()
+    {
+        var drives = new List<UsbDriveInfo>
+        {
+            new()
+            {
+                DevicePath = @"\\.\PhysicalDrive1",
+                PhysicalDriveNumber = 1,
+                DriveLetterOrMount = "E:",
+                Name = "SanDisk Ventoy 1",
+                SizeBytes = 64L * 1024 * 1024 * 1024,
+                IsVentoyInstalled = true,
+                InstalledVentoyVersion = "1.0.99"
+            },
+            new()
+            {
+                DevicePath = @"\\.\PhysicalDrive2",
+                PhysicalDriveNumber = 2,
+                DriveLetterOrMount = "F:",
+                Name = "Kingston Ventoy 2",
+                SizeBytes = 32L * 1024 * 1024 * 1024,
+                IsVentoyInstalled = true,
+                InstalledVentoyVersion = "1.0.97"
+            },
+            new()
+            {
+                DevicePath = @"\\.\PhysicalDrive3",
+                PhysicalDriveNumber = 3,
+                DriveLetterOrMount = "G:",
+                Name = "Clean USB",
+                SizeBytes = 16L * 1024 * 1024 * 1024,
+                IsVentoyInstalled = false
+            }
+        };
+
+        var fakeBackend = new FakeVentoyBackend();
+        var loc = new LocalizationService(AppLanguage.English);
+        var orchestrator = new VentoyOrchestrator(
+            localization: loc,
+            driveDetector: new FakeDriveDetector(drives),
+            backend: fakeBackend);
+        var executor = new CommandExecutor(orchestrator, new ConsoleRenderer(loc));
+
+        // 1. Version
+        Assert.Equal(0, await executor.ExecuteAsync(CommandLineParser.Parse(["--version"])));
+
+        // 2. Install on clean drive G: with --yes
+        var installCode = await executor.ExecuteAsync(CommandLineParser.Parse([
+            "install", "--drive", "G:", "--partition", "gpt", "--fs", "exfat", "--yes", "--json"
+        ]));
+        Assert.Equal(0, installCode);
+        var recordedInstall = Assert.Single(fakeBackend.Installs);
+        Assert.Equal("G:", recordedInstall.TargetDrive.DriveLetterOrMount);
+        Assert.Equal(PartitionStyle.Gpt, recordedInstall.PartitionStyle);
+
+        // 3. Update --all updates only the 2 installed drives
+        var updateAllCode = await executor.ExecuteAsync(CommandLineParser.Parse([
+            "update", "--all", "--yes", "--json"
+        ]));
+        Assert.Equal(0, updateAllCode);
+        Assert.Equal(2, fakeBackend.Updates.Count);
+        Assert.Contains(fakeBackend.Updates, d => d.DriveLetterOrMount == "E:");
+        Assert.Contains(fakeBackend.Updates, d => d.DriveLetterOrMount == "F:");
+
+        // 4. Unknown drive returns exit code 2
+        var missingCode = await executor.ExecuteAsync(CommandLineParser.Parse([
+            "install", "--drive", "Z:", "--yes", "--json"
+        ]));
+        Assert.Equal(2, missingCode);
+    }
+
+    private sealed class FakeDriveDetector(IReadOnlyList<UsbDriveInfo> drives) : IDriveDetector
+    {
+        public Task<IReadOnlyList<UsbDriveInfo>> GetConnectedUsbDrivesAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(drives);
+
+        public IReadOnlyList<FileSystemType> GetAvailableFileSystems() =>
+            [FileSystemType.ExFat, FileSystemType.Ntfs, FileSystemType.Fat32, FileSystemType.Udf];
+    }
+
+    private sealed class FakeVentoyBackend : IVentoyBackend
+    {
+        public List<InstallOptions> Installs { get; } = [];
+        public List<UsbDriveInfo> Updates { get; } = [];
+
+        public string ResolveVentoyInstallDirectory() => "/fake/INSTALL";
+
+        public Task<OperationResult> InstallAsync(
+            InstallOptions options,
+            IProgress<OperationProgress>? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            Installs.Add(options);
+            progress?.Report(new OperationProgress(100, "Completed", IsCompleted: true));
+            return Task.FromResult(OperationResult.Ok($"Installed on {options.TargetDrive.DriveLetterOrMount}"));
+        }
+
+        public Task<OperationResult> UpdateAsync(
+            UsbDriveInfo drive,
+            bool dryRun = false,
+            IProgress<OperationProgress>? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            Updates.Add(drive);
+            progress?.Report(new OperationProgress(100, "Completed", IsCompleted: true));
+            return Task.FromResult(OperationResult.Ok($"Updated {drive.DriveLetterOrMount}"));
+        }
+    }
+}

@@ -22,7 +22,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
                 return 1;
 
             case CliCommandKind.Version:
-                Console.WriteLine($"{loc.T("app.title")} — v2.0.0 ({loc.T("app.url")})");
+                Console.WriteLine($"{loc.T("app.title")} — v8.0.0 ({loc.T("app.url")})");
                 return 0;
 
             case CliCommandKind.Help:
@@ -57,6 +57,33 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
 
             case CliCommandKind.MenuAlias:
                 return await ExecuteMenuAliasAsync(cmd, ct);
+
+            case CliCommandKind.UnattendedList:
+                return await ExecuteUnattendedListAsync(cmd, ct);
+
+            case CliCommandKind.UnattendedCreate:
+                return await ExecuteUnattendedCreateAsync(cmd, ct);
+
+            case CliCommandKind.UnattendedRemove:
+                return await ExecuteUnattendedRemoveAsync(cmd, ct);
+
+            case CliCommandKind.CatalogList:
+                return ExecuteCatalogList(cmd);
+
+            case CliCommandKind.CatalogDownload:
+                return await ExecuteCatalogDownloadAsync(cmd, ct);
+
+            case CliCommandKind.LangList:
+                return ExecuteLangList(cmd);
+
+            case CliCommandKind.LangImport:
+                return ExecuteLangImport(cmd);
+
+            case CliCommandKind.LangExport:
+                return ExecuteLangExport(cmd);
+
+            case CliCommandKind.RepairInstall:
+                return await ExecuteRepairInstallAsync(cmd, ct);
 
             default:
                 return 0;
@@ -457,6 +484,241 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         }
 
         return result.Success ? 0 : (result.ExitCode == 0 ? 1 : result.ExitCode);
+    }
+
+    private async Task<int> ExecuteUnattendedListAsync(ParsedCommand cmd, CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+        var (drive, exitCode) = await ResolveInstalledDriveAsync(cmd, ct);
+        if (drive is null) return exitCode;
+
+        var assignments = await orchestrator.ListUnattendedAsync(drive, ct);
+        if (cmd.JsonOutput)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(assignments));
+            return 0;
+        }
+
+        if (assignments.Count == 0)
+        {
+            ui.WriteWarning(loc.T("unattended.empty"));
+            return 0;
+        }
+
+        for (int i = 0; i < assignments.Count; i++)
+        {
+            var a = assignments[i];
+            var tpl = string.Join(", ", a.Templates);
+            Console.WriteLine($"  {i + 1}. {a.Image}  →  {tpl} (timeout: {a.Timeout}s)");
+        }
+        return 0;
+    }
+
+    private async Task<int> ExecuteUnattendedCreateAsync(ParsedCommand cmd, CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+        var (drive, exitCode) = await ResolveInstalledDriveAsync(cmd, ct);
+        if (drive is null) return exitCode;
+
+        if (string.IsNullOrWhiteSpace(cmd.ImagePath))
+        {
+            ui.WriteError(loc.T("cli.error.missing_image"));
+            return 1;
+        }
+
+        var profile = new UnattendedProfile
+        {
+            TargetImagePath = VentoyImageFormats.NormalizeVentoyPath(cmd.ImagePath),
+            OsFamily = cmd.UnattendedOsFamily,
+            ComputerName = cmd.ComputerName,
+            Username = cmd.Username,
+            Password = cmd.Password,
+            Locale = cmd.Locale,
+            KeyboardLayout = cmd.KeyboardLayout,
+            TimeZone = cmd.TimeZone,
+            ProductKey = cmd.ProductKey,
+            BypassWin11Requirements = cmd.BypassWin11Requirements,
+            EnableSsh = cmd.EnableSsh,
+            SkipOobe = cmd.SkipOobe,
+            AutoPartitionDisk = cmd.AutoPartitionDisk,
+            TimeoutSeconds = cmd.MenuTimeoutSeconds ?? 10
+        };
+
+        var result = await orchestrator.CreateUnattendedAsync(drive, profile, cmd.DryRun, ct);
+        if (cmd.JsonOutput)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(result));
+        }
+        else if (result.Success)
+        {
+            ui.WriteSuccess(result.Message);
+        }
+        else
+        {
+            ui.WriteError(result.Message);
+        }
+
+        return result.Success ? 0 : (result.ExitCode == 0 ? 1 : result.ExitCode);
+    }
+
+    private async Task<int> ExecuteUnattendedRemoveAsync(ParsedCommand cmd, CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+        var (drive, exitCode) = await ResolveInstalledDriveAsync(cmd, ct);
+        if (drive is null) return exitCode;
+
+        if (string.IsNullOrWhiteSpace(cmd.ImagePath))
+        {
+            ui.WriteError(loc.T("cli.error.missing_image"));
+            return 1;
+        }
+
+        var result = await orchestrator.RemoveUnattendedAsync(drive, cmd.ImagePath, deleteScriptFile: true, cmd.DryRun, ct);
+        if (cmd.JsonOutput)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(result));
+        }
+        else if (result.Success)
+        {
+            ui.WriteSuccess(result.Message);
+        }
+        else
+        {
+            ui.WriteError(result.Message);
+        }
+
+        return result.Success ? 0 : (result.ExitCode == 0 ? 1 : result.ExitCode);
+    }
+
+    private int ExecuteCatalogList(ParsedCommand cmd)
+    {
+        var items = orchestrator.IsoCatalog.GetCatalog(cmd.CatalogCategory);
+        if (cmd.JsonOutput)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(items));
+            return 0;
+        }
+
+        foreach (var item in items)
+        {
+            Console.WriteLine($"  [{item.Category,-12}] {item.Id,-24} {item.Name} ({item.EstimatedSizeMb} MB)");
+        }
+        return 0;
+    }
+
+    private async Task<int> ExecuteCatalogDownloadAsync(ParsedCommand cmd, CancellationToken ct)
+    {
+        var (drive, exitCode) = await ResolveInstalledDriveAsync(cmd, ct);
+        if (drive is null) return exitCode;
+
+        if (cmd.CatalogIds.Count == 0)
+        {
+            ui.WriteError("Specify at least one ISO id with --ids <id1,id2>.");
+            return 1;
+        }
+
+        var req = new CatalogDownloadRequest(
+            Drive: drive,
+            OrderedCatalogIds: cmd.CatalogIds,
+            TargetFolder: cmd.TargetSubFolder ?? "ISO",
+            InsertPosition: cmd.CatalogInsertPosition,
+            VerifySha256: cmd.VerifySha256,
+            DryRun: cmd.DryRun);
+
+        var result = await orchestrator.IsoCatalog.DownloadAndInstallAsync(req, CreateProgressHandler(cmd.JsonOutput), ct);
+        if (cmd.JsonOutput) Console.WriteLine(JsonSerializer.Serialize(result));
+        else if (result.Success) ui.WriteSuccess(result.Message);
+        else ui.WriteError(result.Message);
+
+        return result.Success ? 0 : 1;
+    }
+
+    private int ExecuteLangList(ParsedCommand cmd)
+    {
+        var packs = orchestrator.Localization.AvailablePacks;
+        if (cmd.JsonOutput)
+        {
+            var dto = packs.Select(p => new
+            {
+                p.LocaleCode,
+                p.DisplayName,
+                p.Author,
+                p.Version,
+                Format = p.Format.ToString(),
+                Active = p.LocaleCode.Equals(orchestrator.Localization.CurrentLocaleCode, StringComparison.OrdinalIgnoreCase)
+            });
+            Console.WriteLine(JsonSerializer.Serialize(dto));
+            return 0;
+        }
+
+        foreach (var p in packs)
+        {
+            var active = p.LocaleCode.Equals(orchestrator.Localization.CurrentLocaleCode, StringComparison.OrdinalIgnoreCase) ? " [ACTIVE]" : "";
+            Console.WriteLine($"  {p.LocaleCode,-8} {p.DisplayName,-24} ({p.Format}) by {p.Author}{active}");
+        }
+        return 0;
+    }
+
+    private int ExecuteLangImport(ParsedCommand cmd)
+    {
+        if (string.IsNullOrWhiteSpace(cmd.SourceFilePath))
+        {
+            ui.WriteError("Specify a .json or .crkwtranslation file with --file <path>.");
+            return 1;
+        }
+
+        try
+        {
+            var pack = orchestrator.Localization.ImportExternalPack(cmd.SourceFilePath);
+            orchestrator.Localization.TrySetLanguage(pack.LocaleCode);
+            var msg = orchestrator.Localization.T("lang.imported", pack.DisplayName, pack.LocaleCode);
+            if (cmd.JsonOutput) Console.WriteLine(JsonSerializer.Serialize(OperationResult.Ok(msg)));
+            else ui.WriteSuccess(msg);
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            if (cmd.JsonOutput) Console.WriteLine(JsonSerializer.Serialize(OperationResult.Fail(ex.Message)));
+            else ui.WriteError(ex.Message);
+            return 1;
+        }
+    }
+
+    private int ExecuteLangExport(ParsedCommand cmd)
+    {
+        var code = cmd.TranslationCode ?? orchestrator.Localization.CurrentLocaleCode;
+        var outPath = cmd.OutputFilePath ?? $"{code}.crkwtranslation";
+        try
+        {
+            var written = orchestrator.Localization.ExportPack(code, outPath);
+            if (cmd.JsonOutput) Console.WriteLine(JsonSerializer.Serialize(OperationResult.Ok($"Exported {code} to {written}")));
+            else ui.WriteSuccess($"Exported {code} -> {written}");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            if (cmd.JsonOutput) Console.WriteLine(JsonSerializer.Serialize(OperationResult.Fail(ex.Message)));
+            else ui.WriteError(ex.Message);
+            return 1;
+        }
+    }
+
+    private async Task<int> ExecuteRepairInstallAsync(ParsedCommand cmd, CancellationToken ct)
+    {
+        var (drive, exitCode) = await ResolveInstalledDriveAsync(cmd, ct);
+        if (drive is null) return exitCode;
+
+        var res = await orchestrator.IsoCatalog.InstallBundledItRepairIsoAsync(drive, cmd.DryRun, CreateProgressHandler(cmd.JsonOutput), ct);
+        if (res.Success && cmd.IncludeSupportIso)
+        {
+            res = await orchestrator.IsoCatalog.InstallBundledSupportIsoAsync(drive, cmd.DryRun, CreateProgressHandler(cmd.JsonOutput), ct);
+        }
+
+        if (cmd.JsonOutput) Console.WriteLine(JsonSerializer.Serialize(res));
+        else if (res.Success) ui.WriteSuccess(res.Message);
+        else ui.WriteError(res.Message);
+
+        return res.Success ? 0 : 1;
     }
 
     private async Task<(UsbDriveInfo? Drive, int ExitCode)> ResolveInstalledDriveAsync(ParsedCommand cmd, CancellationToken ct)

@@ -1,0 +1,26 @@
+# CRKWTRANSLATION v1
+@locale: pt-BR
+@name: Português (Brasil)
+@author: CroketWorld Community
+@version: 1.0.0
+@fallback: es-ES
+---
+app.title = Ventoy 2026 by CroketWorld
+app.subtitle = Console multiplataforma Windows & Linux (.NET 11)
+menu.main.header = MENU PRINCIPAL
+menu.main.install = Instalar
+menu.main.update = Atualizar
+menu.main.images = Imagens ISO e ordem do menu de inicialização
+menu.main.unattended = Instalações autônomas (auto_install)
+menu.main.catalog = Baixar ISOs oficiais (repositórios)
+menu.main.repair = ISO de reparo e manutenção de TI (padrão)
+menu.main.language = Idioma (.json / .crkwtranslation)
+menu.main.help = Ajuda
+menu.main.exit = Sair
+menu.prompt = Selecione uma opção
+menu.back = Voltar
+menu.refresh = Atualizar lista de pendrives
+lang.header = SELECIONAR IDIOMA
+lang.changed = Idioma alterado para Português (Brasil).
+drive.installed_tag = instalado
+update.all = Atualizar todos

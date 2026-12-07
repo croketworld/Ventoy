@@ -1,8 +1,8 @@
 {
     "VTLANG_LANGUAGE_NAME": "Spanish (Español)",
     
-    "VTLANG_STR_HOTKEY_LIST": "L:Idioma  F1:Ayuda  F2:Navegar  F3:Vista de lista  F4:Arranque local  F5:Herramientas  F6:Menú ext.",
-    "VTLANG_STR_HOTKEY_TREE": "L:Idioma  F1:Ayuda  F2:Navegar  F3:Vista de árbol  F4:Arranque local  F5:Herramientas  F6:Menú ext.",
+    "VTLANG_STR_HOTKEY_LIST": "L:Idioma  F1:Ayuda  F2:Navegar  F3:Lista  F4:Local  F5:Herram.  F6:Ext.  F8:Soporte",
+    "VTLANG_STR_HOTKEY_TREE": "L:Idioma  F1:Ayuda  F2:Navegar  F3:Árbol  F4:Local  F5:Herram.  F6:Ext.  F8:Soporte",
     "VTLANG_RETURN_PREVIOUS": "Regresar al menú anterior [Esc]",
     "VTLANG_RETURN_PRV_NOESC": "Regresar al menú anterior",
     

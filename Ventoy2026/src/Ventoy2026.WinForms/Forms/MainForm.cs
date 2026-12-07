@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Ventoy2026.Core.Localization;
 using Ventoy2026.Core.Models;
+using Ventoy2026.Core.Services;
 using Ventoy2026.WinForms.Services;
 using Ventoy2026.WinForms.Theme;
 
@@ -31,6 +32,7 @@ public sealed class MainForm : Form
     private readonly TabPage _tabInstall = new();
     private readonly TabPage _tabUpdate = new();
     private readonly TabPage _tabImages = new();
+    private readonly TabPage _tabUnattended = new();
     private readonly TabPage _tabHelp = new();
 
     // Install tab controls
@@ -64,6 +66,25 @@ public sealed class MainForm : Form
     private readonly Button _btnSaveOrder;
     private readonly Button _btnPreviewJson;
     private string? _selectedDefaultImagePath;
+
+    // Phase 4 Unattended Installations controls
+    private readonly ComboBox _cmbUnattendedDrive = new();
+    private readonly ComboBox _cmbUnattendedIso = new();
+    private readonly ComboBox _cmbUnattendedOs = new();
+    private readonly TextBox _txtUnattendedHost = new();
+    private readonly TextBox _txtUnattendedUser = new();
+    private readonly TextBox _txtUnattendedPass = new();
+    private readonly TextBox _txtUnattendedLocale = new();
+    private readonly TextBox _txtUnattendedKb = new();
+    private readonly TextBox _txtUnattendedKey = new();
+    private readonly CheckBox _chkBypassWin11 = new();
+    private readonly CheckBox _chkEnableSsh = new();
+    private readonly Button _btnUnattendedCreate;
+    private readonly Button _btnUnattendedPreview;
+    private readonly Button _btnUnattendedRemove;
+    private readonly ListView _lvUnattended = new();
+    private List<BootImageInfo> _unattendedDriveImages = [];
+    private List<UnattendedAssignment> _currentAssignments = [];
 
     // Help tab
     private readonly TextBox _txtHelp = new();
@@ -101,6 +122,9 @@ public sealed class MainForm : Form
         _btnRemoveImage = VentoyTheme.CreateDangerButton("Eliminar");
         _btnSaveOrder = VentoyTheme.CreatePrimaryButton("Guardar orden en ventoy.json");
         _btnPreviewJson = VentoyTheme.CreateSecondaryButton("Ver ventoy.json");
+        _btnUnattendedCreate = VentoyTheme.CreatePrimaryButton("Generar y vincular");
+        _btnUnattendedPreview = VentoyTheme.CreateSecondaryButton("Vista previa script");
+        _btnUnattendedRemove = VentoyTheme.CreateDangerButton("Eliminar asignación");
 
         BuildLayout();
         ApplyLocalization();
@@ -253,7 +277,7 @@ public sealed class MainForm : Form
         _tabs.Dock = DockStyle.Fill;
         _tabs.Padding = new Point(16, 8);
 
-        foreach (var page in new[] { _tabInstall, _tabUpdate, _tabImages, _tabHelp })
+        foreach (var page in new[] { _tabInstall, _tabUpdate, _tabImages, _tabUnattended, _tabHelp })
         {
             page.BackColor = VentoyTheme.BgCanvas;
             page.ForeColor = VentoyTheme.TextPrimary;
@@ -263,9 +287,10 @@ public sealed class MainForm : Form
         BuildInstallTab();
         BuildUpdateTab();
         BuildImagesTab();
+        BuildUnattendedTab();
         BuildHelpTab();
 
-        _tabs.TabPages.AddRange([_tabInstall, _tabUpdate, _tabImages, _tabHelp]);
+        _tabs.TabPages.AddRange([_tabInstall, _tabUpdate, _tabImages, _tabUnattended, _tabHelp]);
         return _tabs;
     }
 
@@ -457,6 +482,101 @@ public sealed class MainForm : Form
         _tabImages.Controls.Add(layout);
     }
 
+    private void BuildUnattendedTab()
+    {
+        var split = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1
+        };
+        split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
+        split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
+
+        var formGrid = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 11,
+            AutoScroll = true,
+            Padding = new Padding(0, 0, 12, 0)
+        };
+        formGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 165));
+        formGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+
+        StyleCombo(_cmbUnattendedDrive, 300);
+        StyleCombo(_cmbUnattendedIso, 300);
+        StyleCombo(_cmbUnattendedOs, 300);
+        _cmbUnattendedOs.Items.AddRange([
+            "Windows 11 (autounattend.xml)",
+            "Windows 10 (autounattend.xml)",
+            "Ubuntu Autoinstall (user-data)",
+            "Debian Preseed (preseed.cfg)",
+            "Fedora / RHEL Kickstart (ks.cfg)"
+        ]);
+        _cmbUnattendedOs.SelectedIndex = 0;
+
+        StyleTextBox(_txtUnattendedHost, "CROKET-PC");
+        StyleTextBox(_txtUnattendedUser, "croket");
+        StyleTextBox(_txtUnattendedPass, "ChangeMe2026!");
+        StyleTextBox(_txtUnattendedLocale, "es-ES");
+        StyleTextBox(_txtUnattendedKb, "es");
+        StyleTextBox(_txtUnattendedKey, string.Empty);
+        _txtUnattendedKey.PlaceholderText = "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX";
+
+        var optsFlow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown };
+        _chkBypassWin11.AutoSize = true;
+        _chkBypassWin11.Checked = true;
+        _chkEnableSsh.AutoSize = true;
+        _chkEnableSsh.Checked = true;
+        optsFlow.Controls.Add(_chkBypassWin11);
+        optsFlow.Controls.Add(_chkEnableSsh);
+
+        var actionFlow = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+        actionFlow.Controls.Add(_btnUnattendedCreate);
+        actionFlow.Controls.Add(_btnUnattendedPreview);
+
+        AddFormRow(formGrid, 0, "Pendrive Ventoy", _cmbUnattendedDrive);
+        AddFormRow(formGrid, 1, "Imagen ISO", _cmbUnattendedIso);
+        AddFormRow(formGrid, 2, "Plantilla OS", _cmbUnattendedOs);
+        AddFormRow(formGrid, 3, "Hostname", _txtUnattendedHost);
+        AddFormRow(formGrid, 4, "Usuario", _txtUnattendedUser);
+        AddFormRow(formGrid, 5, "Contraseña", _txtUnattendedPass);
+        AddFormRow(formGrid, 6, "Locale", _txtUnattendedLocale);
+        AddFormRow(formGrid, 7, "Teclado", _txtUnattendedKb);
+        AddFormRow(formGrid, 8, "Product Key", _txtUnattendedKey);
+        AddFormRow(formGrid, 9, "Opciones", optsFlow);
+        AddFormRow(formGrid, 10, "", actionFlow);
+
+        var rightPane = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            RowCount = 2,
+            ColumnCount = 1,
+            Padding = new Padding(8, 0, 0, 0)
+        };
+        rightPane.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        rightPane.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+
+        _lvUnattended.Dock = DockStyle.Fill;
+        _lvUnattended.View = View.Details;
+        _lvUnattended.FullRowSelect = true;
+        _lvUnattended.BackColor = VentoyTheme.BgSurface;
+        _lvUnattended.ForeColor = VentoyTheme.TextPrimary;
+        _lvUnattended.Columns.Add("ISO", 170);
+        _lvUnattended.Columns.Add("Script /ventoy/scripts/", 200);
+
+        var rightBtns = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(0, 8, 0, 0) };
+        rightBtns.Controls.Add(_btnUnattendedRemove);
+
+        rightPane.Controls.Add(_lvUnattended, 0, 0);
+        rightPane.Controls.Add(rightBtns, 0, 1);
+
+        split.Controls.Add(formGrid, 0, 0);
+        split.Controls.Add(rightPane, 1, 0);
+        _tabUnattended.Controls.Add(split);
+    }
+
     private void BuildHelpTab()
     {
         _txtHelp.Dock = DockStyle.Fill;
@@ -537,6 +657,11 @@ public sealed class MainForm : Form
         _btnRemoveImage.Click += async (_, _) => await RemoveSelectedImageAsync();
         _btnSaveOrder.Click += async (_, _) => await SaveBootMenuOrderAsync();
         _btnPreviewJson.Click += async (_, _) => await ShowVentoyJsonModalAsync();
+
+        _cmbUnattendedDrive.SelectedIndexChanged += async (_, _) => await LoadUnattendedDriveStateAsync();
+        _btnUnattendedCreate.Click += async (_, _) => await RunCreateUnattendedAsync();
+        _btnUnattendedPreview.Click += (_, _) => ShowUnattendedScriptPreview();
+        _btnUnattendedRemove.Click += async (_, _) => await RunRemoveUnattendedAsync();
     }
 
     private void ApplyLocalization()
@@ -544,7 +669,8 @@ public sealed class MainForm : Form
         _tabInstall.Text = IsEs ? "1. Instalar" : "1. Install";
         _tabUpdate.Text = IsEs ? "2. Actualizar" : "2. Update";
         _tabImages.Text = IsEs ? "3. Imágenes y Menú" : "3. Images & Boot Order";
-        _tabHelp.Text = IsEs ? "4. Ayuda / CLI" : "4. Help / CLI";
+        _tabUnattended.Text = IsEs ? "4. Desatendida" : "4. Unattended";
+        _tabHelp.Text = IsEs ? "5. Ayuda / CLI" : "5. Help / CLI";
 
         _btnGlobalRefresh.Text = IsEs ? "Refrescar USB" : "Refresh USB";
         _chkReserveSpace.Text = IsEs ? "Preservar espacio al final del disco" : "Preserve space at end of disk";
@@ -562,6 +688,12 @@ public sealed class MainForm : Form
         _btnRemoveImage.Text = IsEs ? "Eliminar" : "Remove";
         _btnSaveOrder.Text = IsEs ? "Guardar orden en /ventoy/ventoy.json" : "Save order to /ventoy/ventoy.json";
         _btnPreviewJson.Text = IsEs ? "Ver ventoy.json" : "View ventoy.json";
+
+        _chkBypassWin11.Text = IsEs ? "Omitir TPM / SecureBoot / RAM (Win 11)" : "Bypass TPM / SecureBoot / RAM (Win 11)";
+        _chkEnableSsh.Text = IsEs ? "Activar OpenSSH (Linux)" : "Enable OpenSSH server (Linux)";
+        _btnUnattendedCreate.Text = IsEs ? "Generar y vincular" : "Generate & attach";
+        _btnUnattendedPreview.Text = IsEs ? "Vista previa script" : "Preview script";
+        _btnUnattendedRemove.Text = IsEs ? "Eliminar asignación" : "Remove assignment";
 
         _txtHelp.Text = _loc.T("help.body");
         _lblStage.Text = IsEs ? "Listo. Todas las acciones invocan ventoy2026.exe por CLI." : "Ready. All actions invoke ventoy2026.exe via CLI.";
@@ -590,6 +722,7 @@ public sealed class MainForm : Form
         var tag = _loc.T("drive.installed_tag");
         _cmbInstallDrive.Items.Clear();
         _cmbImagesDrive.Items.Clear();
+        _cmbUnattendedDrive.Items.Clear();
         _lvUpdateDrives.Items.Clear();
 
         var installed = _allDrives.Where(d => d.IsVentoyInstalled).ToList();
@@ -603,6 +736,7 @@ public sealed class MainForm : Form
         foreach (var d in installed)
         {
             _cmbImagesDrive.Items.Add(d.GetDisplayLabel(tag));
+            _cmbUnattendedDrive.Items.Add(d.GetDisplayLabel(tag));
             var row = new ListViewItem(d.DriveLetterOrMount) { Tag = d };
             row.SubItems.Add(d.Name);
             row.SubItems.Add(d.FormattedSize);
@@ -622,6 +756,16 @@ public sealed class MainForm : Form
         {
             _currentImages.Clear();
             RenderImagesListView();
+        }
+
+        if (_cmbUnattendedDrive.Items.Count > 0)
+        {
+            _cmbUnattendedDrive.SelectedIndex = 0;
+        }
+        else
+        {
+            _cmbUnattendedIso.Items.Clear();
+            _lvUnattended.Items.Clear();
         }
 
         UpdateInstallPreview();
@@ -985,6 +1129,142 @@ public sealed class MainForm : Form
         preview.ShowDialog(this);
     }
 
+    private async Task LoadUnattendedDriveStateAsync()
+    {
+        var drive = GetSelectedUnattendedDrive();
+        if (drive is null) return;
+
+        _unattendedDriveImages = (await _cli.ListImagesAsync(drive.DriveLetterOrMount, CurrentLangCode, SetLastCommand)).ToList();
+        _cmbUnattendedIso.Items.Clear();
+        foreach (var img in _unattendedDriveImages)
+        {
+            _cmbUnattendedIso.Items.Add(img.RelativePath);
+        }
+        if (_cmbUnattendedIso.Items.Count > 0) _cmbUnattendedIso.SelectedIndex = 0;
+
+        _currentAssignments = (await _cli.ListUnattendedAsync(drive.DriveLetterOrMount, CurrentLangCode, SetLastCommand)).ToList();
+        _lvUnattended.Items.Clear();
+        foreach (var a in _currentAssignments)
+        {
+            var row = new ListViewItem(a.Image) { Tag = a };
+            row.SubItems.Add(string.Join(", ", a.Templates));
+            _lvUnattended.Items.Add(row);
+        }
+    }
+
+    private UnattendedProfile BuildProfileFromForm()
+    {
+        var iso = _cmbUnattendedIso.SelectedItem?.ToString() ?? "/Windows11.iso";
+        var family = _cmbUnattendedOs.SelectedIndex switch
+        {
+            1 => UnattendedOsFamily.Windows10,
+            2 => UnattendedOsFamily.UbuntuAutoinstall,
+            3 => UnattendedOsFamily.DebianPreseed,
+            4 => UnattendedOsFamily.FedoraKickstart,
+            _ => UnattendedOsFamily.Windows11
+        };
+
+        return new UnattendedProfile
+        {
+            TargetImagePath = iso,
+            OsFamily = family,
+            ComputerName = string.IsNullOrWhiteSpace(_txtUnattendedHost.Text) ? "CROKET-PC" : _txtUnattendedHost.Text.Trim(),
+            Username = string.IsNullOrWhiteSpace(_txtUnattendedUser.Text) ? "croket" : _txtUnattendedUser.Text.Trim(),
+            Password = string.IsNullOrWhiteSpace(_txtUnattendedPass.Text) ? "ChangeMe2026!" : _txtUnattendedPass.Text,
+            Locale = string.IsNullOrWhiteSpace(_txtUnattendedLocale.Text) ? "es-ES" : _txtUnattendedLocale.Text.Trim(),
+            KeyboardLayout = string.IsNullOrWhiteSpace(_txtUnattendedKb.Text) ? "es" : _txtUnattendedKb.Text.Trim(),
+            ProductKey = string.IsNullOrWhiteSpace(_txtUnattendedKey.Text) ? null : _txtUnattendedKey.Text.Trim(),
+            BypassWin11Requirements = _chkBypassWin11.Checked,
+            EnableSsh = _chkEnableSsh.Checked
+        };
+    }
+
+    private void ShowUnattendedScriptPreview()
+    {
+        var profile = BuildProfileFromForm();
+        var generator = new UnattendedService(_loc);
+        var content = generator.GenerateScriptContent(profile);
+
+        using var preview = new Form
+        {
+            Text = $"/ventoy/scripts/{profile.GetDefaultScriptFileName()}",
+            Size = new Size(680, 500),
+            StartPosition = FormStartPosition.CenterParent,
+            BackColor = VentoyTheme.BgCanvas,
+            ForeColor = VentoyTheme.TextPrimary
+        };
+        var box = new TextBox
+        {
+            Dock = DockStyle.Fill,
+            Multiline = true,
+            ReadOnly = true,
+            ScrollBars = ScrollBars.Both,
+            WordWrap = false,
+            BackColor = VentoyTheme.BgSurface,
+            ForeColor = VentoyTheme.AccentCyan,
+            Font = VentoyTheme.MonoFont,
+            Text = content
+        };
+        preview.Controls.Add(box);
+        preview.ShowDialog(this);
+    }
+
+    private async Task RunCreateUnattendedAsync()
+    {
+        var drive = GetSelectedUnattendedDrive();
+        if (drive is null || _cmbUnattendedIso.SelectedIndex < 0)
+        {
+            MessageBox.Show(IsEs ? "Selecciona un pendrive Ventoy y una imagen ISO." : "Select a Ventoy USB drive and an ISO image.", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        var profile = BuildProfileFromForm();
+        SetBusy(true, IsEs ? "Generando plantilla desatendida..." : "Generating unattended template...");
+        try
+        {
+            var res = await _cli.CreateUnattendedAsync(
+                drive.DriveLetterOrMount,
+                profile,
+                _chkDryRun.Checked,
+                CurrentLangCode,
+                SetLastCommand);
+
+            ShowOperationOutcome(res);
+            await LoadUnattendedDriveStateAsync();
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private async Task RunRemoveUnattendedAsync()
+    {
+        var drive = GetSelectedUnattendedDrive();
+        if (drive is null || _lvUnattended.SelectedItems.Count == 0 || _lvUnattended.SelectedItems[0].Tag is not UnattendedAssignment assignment)
+        {
+            return;
+        }
+
+        SetBusy(true, IsEs ? "Eliminando asignación desatendida..." : "Removing unattended assignment...");
+        try
+        {
+            var res = await _cli.RemoveUnattendedAsync(
+                drive.DriveLetterOrMount,
+                assignment.Image,
+                _chkDryRun.Checked,
+                CurrentLangCode,
+                SetLastCommand);
+
+            ShowOperationOutcome(res);
+            await LoadUnattendedDriveStateAsync();
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
     private UsbDriveInfo? GetSelectedInstallDrive() =>
         _cmbInstallDrive.SelectedIndex >= 0 && _cmbInstallDrive.SelectedIndex < _allDrives.Count
             ? _allDrives[_cmbInstallDrive.SelectedIndex]
@@ -995,6 +1275,14 @@ public sealed class MainForm : Form
         var installed = _allDrives.Where(d => d.IsVentoyInstalled).ToList();
         return _cmbImagesDrive.SelectedIndex >= 0 && _cmbImagesDrive.SelectedIndex < installed.Count
             ? installed[_cmbImagesDrive.SelectedIndex]
+            : null;
+    }
+
+    private UsbDriveInfo? GetSelectedUnattendedDrive()
+    {
+        var installed = _allDrives.Where(d => d.IsVentoyInstalled).ToList();
+        return _cmbUnattendedDrive.SelectedIndex >= 0 && _cmbUnattendedDrive.SelectedIndex < installed.Count
+            ? installed[_cmbUnattendedDrive.SelectedIndex]
             : null;
     }
 
@@ -1053,6 +1341,14 @@ public sealed class MainForm : Form
         combo.Width = width;
         combo.BackColor = VentoyTheme.BgInput;
         combo.ForeColor = VentoyTheme.TextPrimary;
+    }
+
+    private static void StyleTextBox(TextBox box, string defaultValue)
+    {
+        box.Width = 300;
+        box.BackColor = VentoyTheme.BgInput;
+        box.ForeColor = VentoyTheme.TextPrimary;
+        box.Text = defaultValue;
     }
 
     private static void AddFormRow(TableLayoutPanel grid, int row, string labelText, Control control)

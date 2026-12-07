@@ -24,8 +24,10 @@ export const SourceExplorer: React.FC<SourceExplorerProps> = ({ lang }) => {
     }
   };
 
-  const groups: ('Solution' | 'Ventoy2026.WinForms' | 'Ventoy2026.Cli' | 'Ventoy2026.Core')[] = [
+  const groups: ('Solution' | 'Ventoy2026.Tests' | 'Support & ISOs' | 'Ventoy2026.WinForms' | 'Ventoy2026.Cli' | 'Ventoy2026.Core')[] = [
     'Solution',
+    'Ventoy2026.Tests',
+    'Support & ISOs',
     'Ventoy2026.WinForms',
     'Ventoy2026.Cli',
     'Ventoy2026.Core'
@@ -93,7 +95,7 @@ export const SourceExplorer: React.FC<SourceExplorerProps> = ({ lang }) => {
         </div>
 
         <div className="border-t border-[#243040] bg-[#0E151E] px-4 py-2.5 font-mono text-xs text-slate-400">
-          dotnet build Ventoy2026/Ventoy2026.sln -c Release &amp;&amp; dotnet run --project Ventoy2026/src/Ventoy2026.Cli
+          dotnet test Ventoy2026/Ventoy2026.sln &amp;&amp; dotnet build Ventoy2026/Ventoy2026.sln -c Release
         </div>
       </div>
     </div>

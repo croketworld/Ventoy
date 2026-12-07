@@ -6,6 +6,7 @@ import usbDriveModelRaw from '../../Ventoy2026/src/Ventoy2026.Core/Models/UsbDri
 import installOptionsRaw from '../../Ventoy2026/src/Ventoy2026.Core/Models/InstallOptions.cs?raw';
 import progressModelRaw from '../../Ventoy2026/src/Ventoy2026.Core/Models/OperationProgress.cs?raw';
 import imageModelsRaw from '../../Ventoy2026/src/Ventoy2026.Core/Models/VentoyImageModels.cs?raw';
+import unattendedModelsRaw from '../../Ventoy2026/src/Ventoy2026.Core/Models/UnattendedModels.cs?raw';
 import localizationRaw from '../../Ventoy2026/src/Ventoy2026.Core/Localization/LocalizationService.cs?raw';
 import iDriveDetectorRaw from '../../Ventoy2026/src/Ventoy2026.Core/Services/IDriveDetector.cs?raw';
 import winDetectorRaw from '../../Ventoy2026/src/Ventoy2026.Core/Services/WindowsDriveDetector.cs?raw';
@@ -14,6 +15,8 @@ import iBackendRaw from '../../Ventoy2026/src/Ventoy2026.Core/Services/IVentoyBa
 import existingBackendRaw from '../../Ventoy2026/src/Ventoy2026.Core/Services/ExistingVentoyBackend.cs?raw';
 import iImageManagerRaw from '../../Ventoy2026/src/Ventoy2026.Core/Services/IVentoyImageManager.cs?raw';
 import imageManagerRaw from '../../Ventoy2026/src/Ventoy2026.Core/Services/VentoyImageManager.cs?raw';
+import iUnattendedRaw from '../../Ventoy2026/src/Ventoy2026.Core/Services/IUnattendedService.cs?raw';
+import unattendedServiceRaw from '../../Ventoy2026/src/Ventoy2026.Core/Services/UnattendedService.cs?raw';
 import orchestratorRaw from '../../Ventoy2026/src/Ventoy2026.Core/Services/VentoyOrchestrator.cs?raw';
 import cliCsprojRaw from '../../Ventoy2026/src/Ventoy2026.Cli/Ventoy2026.Cli.csproj?raw';
 import programRaw from '../../Ventoy2026/src/Ventoy2026.Cli/Program.cs?raw';
@@ -26,10 +29,26 @@ import winformsProgramRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Program
 import winformsCliClientRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Services/VentoyCliClient.cs?raw';
 import winformsThemeRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Theme/VentoyTheme.cs?raw';
 import winformsMainFormRaw from '../../Ventoy2026/src/Ventoy2026.WinForms/Forms/MainForm.cs?raw';
+import isoCatalogModelsRaw from '../../Ventoy2026/src/Ventoy2026.Core/Models/IsoCatalogModels.cs?raw';
+import isoCatalogServiceRaw from '../../Ventoy2026/src/Ventoy2026.Core/Services/IsoCatalogService.cs?raw';
+import translationPackRaw from '../../Ventoy2026/src/Ventoy2026.Core/Localization/TranslationPack.cs?raw';
+import frJsonRaw from '../../Ventoy2026/translations/fr-FR.json?raw';
+import ptCrkwRaw from '../../Ventoy2026/translations/pt-BR.crkwtranslation?raw';
+import supportCsprojRaw from '../../Ventoy2026/src/Ventoy2026.SupportIso/Ventoy2026.SupportIso.csproj?raw';
+import supportProgramRaw from '../../Ventoy2026/src/Ventoy2026.SupportIso/Program.cs?raw';
+import buildSupportIsoRaw from '../../Ventoy2026/iso-builders/build-support-iso.sh?raw';
+import buildItRepairIsoRaw from '../../Ventoy2026/iso-builders/build-it-repair-iso.sh?raw';
+import archDocRaw from '../../Ventoy2026/docs/PHASE7_AND_8_ISO_ARCHITECTURE.md?raw';
+import testsCsprojRaw from '../../Ventoy2026/tests/Ventoy2026.Tests/Ventoy2026.Tests.csproj?raw';
+import installBackendTestsRaw from '../../Ventoy2026/tests/Ventoy2026.Tests/InstallOptionsAndBackendTests.cs?raw';
+import imageManagerTestsRaw from '../../Ventoy2026/tests/Ventoy2026.Tests/VentoyImageManagerTests.cs?raw';
+import unattendedTestsRaw from '../../Ventoy2026/tests/Ventoy2026.Tests/UnattendedServiceTests.cs?raw';
+import catalogLocTestsRaw from '../../Ventoy2026/tests/Ventoy2026.Tests/IsoCatalogAndLocalizationTests.cs?raw';
+import cliTestsRaw from '../../Ventoy2026/tests/Ventoy2026.Tests/CommandLineParserAndExecutorTests.cs?raw';
 
 export interface SourceFileEntry {
   path: string;
-  group: 'Solution' | 'Ventoy2026.WinForms' | 'Ventoy2026.Cli' | 'Ventoy2026.Core';
+  group: 'Solution' | 'Ventoy2026.Tests' | 'Ventoy2026.WinForms' | 'Ventoy2026.Cli' | 'Ventoy2026.Core' | 'Support & ISOs';
   content: string;
 }
 
@@ -37,6 +56,19 @@ export const DOTNET_SOURCE_FILES: SourceFileEntry[] = [
   { path: 'README.md', group: 'Solution', content: rootReadmeRaw },
   { path: 'Ventoy2026/Ventoy2026.sln', group: 'Solution', content: slnRaw },
   { path: 'Ventoy2026/README.md', group: 'Solution', content: readmeRaw },
+  { path: 'Ventoy2026/tests/Ventoy2026.Tests/Ventoy2026.Tests.csproj', group: 'Ventoy2026.Tests', content: testsCsprojRaw },
+  { path: 'Ventoy2026/tests/Ventoy2026.Tests/InstallOptionsAndBackendTests.cs', group: 'Ventoy2026.Tests', content: installBackendTestsRaw },
+  { path: 'Ventoy2026/tests/Ventoy2026.Tests/VentoyImageManagerTests.cs', group: 'Ventoy2026.Tests', content: imageManagerTestsRaw },
+  { path: 'Ventoy2026/tests/Ventoy2026.Tests/UnattendedServiceTests.cs', group: 'Ventoy2026.Tests', content: unattendedTestsRaw },
+  { path: 'Ventoy2026/tests/Ventoy2026.Tests/IsoCatalogAndLocalizationTests.cs', group: 'Ventoy2026.Tests', content: catalogLocTestsRaw },
+  { path: 'Ventoy2026/tests/Ventoy2026.Tests/CommandLineParserAndExecutorTests.cs', group: 'Ventoy2026.Tests', content: cliTestsRaw },
+  { path: 'Ventoy2026/docs/PHASE7_AND_8_ISO_ARCHITECTURE.md', group: 'Support & ISOs', content: archDocRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.SupportIso/Program.cs', group: 'Support & ISOs', content: supportProgramRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.SupportIso/Ventoy2026.SupportIso.csproj', group: 'Support & ISOs', content: supportCsprojRaw },
+  { path: 'Ventoy2026/iso-builders/build-support-iso.sh', group: 'Support & ISOs', content: buildSupportIsoRaw },
+  { path: 'Ventoy2026/iso-builders/build-it-repair-iso.sh', group: 'Support & ISOs', content: buildItRepairIsoRaw },
+  { path: 'Ventoy2026/translations/pt-BR.crkwtranslation', group: 'Support & ISOs', content: ptCrkwRaw },
+  { path: 'Ventoy2026/translations/fr-FR.json', group: 'Support & ISOs', content: frJsonRaw },
   { path: 'Ventoy2026/src/Ventoy2026.WinForms/Ventoy2026.WinForms.csproj', group: 'Ventoy2026.WinForms', content: winformsCsprojRaw },
   { path: 'Ventoy2026/src/Ventoy2026.WinForms/Program.cs', group: 'Ventoy2026.WinForms', content: winformsProgramRaw },
   { path: 'Ventoy2026/src/Ventoy2026.WinForms/Services/VentoyCliClient.cs', group: 'Ventoy2026.WinForms', content: winformsCliClientRaw },
@@ -49,6 +81,10 @@ export const DOTNET_SOURCE_FILES: SourceFileEntry[] = [
   { path: 'Ventoy2026/src/Ventoy2026.Cli/Cli/CommandLineParser.cs', group: 'Ventoy2026.Cli', content: parserRaw },
   { path: 'Ventoy2026/src/Ventoy2026.Cli/Cli/CommandExecutor.cs', group: 'Ventoy2026.Cli', content: executorRaw },
   { path: 'Ventoy2026/src/Ventoy2026.Core/Ventoy2026.Core.csproj', group: 'Ventoy2026.Core', content: coreCsprojRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.Core/Services/IsoCatalogService.cs', group: 'Ventoy2026.Core', content: isoCatalogServiceRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.Core/Localization/TranslationPack.cs', group: 'Ventoy2026.Core', content: translationPackRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.Core/Services/UnattendedService.cs', group: 'Ventoy2026.Core', content: unattendedServiceRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.Core/Services/IUnattendedService.cs', group: 'Ventoy2026.Core', content: iUnattendedRaw },
   { path: 'Ventoy2026/src/Ventoy2026.Core/Services/VentoyImageManager.cs', group: 'Ventoy2026.Core', content: imageManagerRaw },
   { path: 'Ventoy2026/src/Ventoy2026.Core/Services/IVentoyImageManager.cs', group: 'Ventoy2026.Core', content: iImageManagerRaw },
   { path: 'Ventoy2026/src/Ventoy2026.Core/Services/ExistingVentoyBackend.cs', group: 'Ventoy2026.Core', content: existingBackendRaw },
@@ -58,6 +94,8 @@ export const DOTNET_SOURCE_FILES: SourceFileEntry[] = [
   { path: 'Ventoy2026/src/Ventoy2026.Core/Services/IDriveDetector.cs', group: 'Ventoy2026.Core', content: iDriveDetectorRaw },
   { path: 'Ventoy2026/src/Ventoy2026.Core/Services/IVentoyBackend.cs', group: 'Ventoy2026.Core', content: iBackendRaw },
   { path: 'Ventoy2026/src/Ventoy2026.Core/Localization/LocalizationService.cs', group: 'Ventoy2026.Core', content: localizationRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.Core/Models/IsoCatalogModels.cs', group: 'Ventoy2026.Core', content: isoCatalogModelsRaw },
+  { path: 'Ventoy2026/src/Ventoy2026.Core/Models/UnattendedModels.cs', group: 'Ventoy2026.Core', content: unattendedModelsRaw },
   { path: 'Ventoy2026/src/Ventoy2026.Core/Models/VentoyImageModels.cs', group: 'Ventoy2026.Core', content: imageModelsRaw },
   { path: 'Ventoy2026/src/Ventoy2026.Core/Models/UsbDriveInfo.cs', group: 'Ventoy2026.Core', content: usbDriveModelRaw },
   { path: 'Ventoy2026/src/Ventoy2026.Core/Models/InstallOptions.cs', group: 'Ventoy2026.Core', content: installOptionsRaw },

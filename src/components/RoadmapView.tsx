@@ -38,12 +38,57 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({ lang }) => {
     },
     {
       num: '04',
-      status: isEs ? 'Siguiente fase' : 'Next phase',
-      statusTone: 'text-cyan-400',
-      title: isEs ? 'Configurador de instalaciones desatendidas' : 'Unattended Installation Profile Builder',
+      status: isEs ? 'Implementada' : 'Implemented',
+      statusTone: 'text-emerald-400',
+      title: isEs ? 'Configurador de instalaciones desatendidas (auto_install)' : 'Unattended Installation Profile Builder (auto_install)',
       desc: isEs
-        ? 'Generación guiada de plantillas autounattend.xml para Windows y preseed/kickstart/cloud-init para Linux vinculadas automáticamente mediante el plugin auto_installation de Ventoy.'
-        : 'Guided generation of Windows autounattend.xml and Linux preseed/kickstart/cloud-init templates automatically linked through Ventoy auto_installation plugin.'
+        ? 'Generación guiada de plantillas Windows 11/10 (autounattend.xml con omisión opcional de TPM/SecureBoot/RAM), Ubuntu Autoinstall (cloud-init user-data), Debian (preseed.cfg) y Fedora/RHEL Kickstart (ks.cfg) guardadas en /ventoy/scripts/ y vinculadas automáticamente en /ventoy/ventoy.json (auto_install), disponible en consola, CLI y WinForms.'
+        : 'Guided generation of Windows 11/10 (autounattend.xml with optional TPM/SecureBoot/RAM bypass), Ubuntu Autoinstall (cloud-init user-data), Debian (preseed.cfg), and Fedora/RHEL Kickstart (ks.cfg) saved under /ventoy/scripts/ and linked in /ventoy/ventoy.json (auto_install) across Console, CLI, and WinForms.'
+    },
+    {
+      num: '05A',
+      status: isEs ? 'Implementada' : 'Implemented',
+      statusTone: 'text-emerald-400',
+      title: isEs ? 'Descarga de imágenes ISO desde repositorios oficiales' : 'Official OS Repository ISO Downloader',
+      desc: isEs
+        ? 'Catálogo integrado mediante desplegable y lista multi-selección para descargar imágenes oficiales (Windows, Ubuntu, Debian, Fedora, Mint, Arch, Clonezilla, SystemRescue) con verificación de integridad SHA-256 e inyección directa en el pendrive respetando el orden deseado del menú de Ventoy.'
+        : 'Built-in dropdown and multi-select catalog to download official OS ISO images (Windows, Ubuntu, Debian, Fedora, Mint, Arch, Clonezilla, SystemRescue) with SHA-256 verification and direct insertion onto the USB drive in the exact desired Ventoy boot menu order.'
+    },
+    {
+      num: '05B',
+      status: isEs ? 'Implementada' : 'Implemented',
+      statusTone: 'text-emerald-400',
+      title: isEs ? 'Motor de traducciones extensibles (.json y .crkwtranslation)' : 'Extensible Translations Engine (.json & .crkwtranslation)',
+      desc: isEs
+        ? 'Arquitectura de localización extensible más allá de es-ES y en-GB que carga automáticamente idiomas externos desde /translations/ en formato .json y .crkwtranslation (incluye fr-FR.json, pt-BR.crkwtranslation y de-DE.crkwtranslation), además de importar/exportar desde CLI y UI.'
+        : 'Extensible localization engine going beyond built-in es-ES and en-GB by dynamically loading external packs from /translations/ in .json and .crkwtranslation formats (ships with fr-FR.json, pt-BR.crkwtranslation, de-DE.crkwtranslation) plus CLI/UI import & export.'
+    },
+    {
+      num: '06',
+      status: isEs ? 'Implementada' : 'Implemented',
+      statusTone: 'text-emerald-400',
+      title: isEs ? 'Branding en C / GRUB2 en el menú de arranque de Ventoy' : 'Minimal C / GRUB2 Branding in Ventoy Boot Menu',
+      desc: isEs
+        ? 'Modificación quirúrgica de GRUB2 (normal/main.c, normal/menu.c, grub.cfg y theme.txt) para mostrar en el menú de arranque el logo de CroketWorld en pixel-art por consola junto al título "Ventoy by CroketWorld" y la URL croket.tech.'
+        : 'Surgical GRUB2 customization (normal/main.c, normal/menu.c, grub.cfg, and theme.txt) rendering the CroketWorld console pixel-art logo, "Ventoy by CroketWorld" title, and croket.tech URL directly inside the native Ventoy boot menu.'
+    },
+    {
+      num: '07',
+      status: isEs ? 'Implementada' : 'Implemented',
+      statusTone: 'text-emerald-400',
+      title: isEs ? 'Opción Soporte en el menú de Ventoy (support.croket.tech)' : 'Built-in Support Menu Entry (support.croket.tech)',
+      desc: isEs
+        ? 'Tecla F8 (Soporte) integrada en GRUB2 menu.c/grub.cfg junto al proyecto .NET 11 Ventoy2026.SupportIso y el script build-support-iso.sh con drivers genéricos de Ethernet y DHCP para enviar reportes de error directamente a support.croket.tech (con respaldo offline).'
+        : 'F8 (Support) hotkey integrated in GRUB2 menu.c/grub.cfg paired with the .NET 11 Ventoy2026.SupportIso console app and build-support-iso.sh using generic Ethernet drivers and DHCP to submit error reports to support.croket.tech (with offline fallback).'
+    },
+    {
+      num: '08',
+      status: isEs ? 'Implementada' : 'Implemented',
+      statusTone: 'text-emerald-400',
+      title: isEs ? 'ISO de serie de reparación, mantenimiento y utilidades IT' : 'Bundled Default IT Repair & Maintenance ISO',
+      desc: isEs
+        ? 'ISO propia CroketWorld-IT-Repair-2026.iso incluida de serie (instalable vía CLI/Consola/WinForms + script build-it-repair-iso.sh) con herramientas SMART/NVMe, particionado, rescate Windows/UEFI, Memtest86+, utilidades de red y acceso directo a Soporte.'
+        : 'Bundled default CroketWorld-IT-Repair-2026.iso (installable via CLI/Console/WinForms + build-it-repair-iso.sh) packing SMART/NVMe checks, partitioning, Windows/UEFI boot rescue, Memtest86+, network tools, and direct Support escalation.'
     }
   ];
 

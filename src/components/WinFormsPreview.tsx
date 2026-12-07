@@ -22,10 +22,15 @@ import {
   type InstallConfig,
   type PartitionStyle,
   type SimulatedUsbDrive,
+  type UnattendedConfig,
+  type UnattendedOsFamily,
   type VentoyMenuConfig,
+  UNATTENDED_OS_LABELS,
+  buildUnattendedScriptPath,
   buildVentoyJsonPreview,
   extractFileName,
   formatImageSizeMb,
+  generateUnattendedScript,
   getAvailableFileSystems,
   getDriveLetter,
   isSupportedImageFile,
@@ -33,8 +38,9 @@ import {
   parseReservedSpaceToMb
 } from '../types/ventoy';
 import { LATEST_VENTOY_VERSION, STRINGS } from '../data/localization';
+import { CatalogAndTranslationsPanel } from './CatalogAndTranslationsPanel';
 
-type DesktopTab = 'install' | 'update' | 'images' | 'help';
+type DesktopTab = 'install' | 'update' | 'images' | 'unattended' | 'catalog' | 'help';
 
 interface WinFormsPreviewProps {
   os: HostOs;
@@ -47,6 +53,7 @@ interface WinFormsPreviewProps {
     images: BootImageItem[],
     menuConfig: VentoyMenuConfig
   ) => void;
+  onUpdateDriveUnattended: (driveId: string, unattended: UnattendedConfig[]) => void;
 }
 
 export const WinFormsPreview: React.FC<WinFormsPreviewProps> = ({
@@ -55,7 +62,8 @@ export const WinFormsPreview: React.FC<WinFormsPreviewProps> = ({
   hostDrives,
   onDriveInstalled,
   onDrivesUpdated,
-  onUpdateDriveImagesAndMenu
+  onUpdateDriveImagesAndMenu,
+  onUpdateDriveUnattended
 }) => {
   const isEs = lang === 'es';
   const t = STRINGS[lang];
@@ -103,6 +111,20 @@ export const WinFormsPreview: React.FC<WinFormsPreviewProps> = ({
   const [editingAliasText, setEditingAliasText] = useState('');
   const [removeTarget, setRemoveTarget] = useState<BootImageItem | null>(null);
 
+  // Phase 4: Unattended Installations tab state
+  const [unatDriveId, setUnatDriveId] = useState<string>(installedDrives[0]?.id ?? '');
+  const [unatIso, setUnatIso] = useState<string>(installedDrives[0]?.images[0]?.relativePath ?? '');
+  const [unatOs, setUnatOs] = useState<UnattendedOsFamily>('win11');
+  const [unatHost, setUnatHost] = useState('CROKET-PC');
+  const [unatUser, setUnatUser] = useState('croket');
+  const [unatPass, setUnatPass] = useState('ChangeMe2026!');
+  const [unatLocale, setUnatLocale] = useState(isEs ? 'es-ES' : 'en-GB');
+  const [unatKb, setUnatKb] = useState(isEs ? 'es' : 'gb');
+  const [unatKey, setUnatKey] = useState('');
+  const [unatBypassWin11, setUnatBypassWin11] = useState(true);
+  const [unatEnableSsh, setUnatEnableSsh] = useState(true);
+  const [previewScriptModal, setPreviewScriptModal] = useState<{ title: string; content: string } | null>(null);
+
   // Progress & CLI bridge bar
   const [busy, setBusy] = useState(false);
   const [progressPct, setProgressPct] = useState(0);
@@ -133,9 +155,23 @@ export const WinFormsPreview: React.FC<WinFormsPreviewProps> = ({
     if (!inst.some(d => d.id === imagesDriveId)) {
       setImagesDriveId(inst[0]?.id ?? '');
     }
-  }, [hostDrives, installDriveId, selectedUpdateId, imagesDriveId]);
+    if (!inst.some(d => d.id === unatDriveId)) {
+      setUnatDriveId(inst[0]?.id ?? '');
+    }
+  }, [hostDrives, installDriveId, selectedUpdateId, imagesDriveId, unatDriveId]);
 
   const activeImagesDrive = installedDrives.find(d => d.id === imagesDriveId) ?? null;
+  const activeUnatDrive = installedDrives.find(d => d.id === unatDriveId) ?? null;
+
+  useEffect(() => {
+    if (activeUnatDrive) {
+      if (!activeUnatDrive.images.some(i => i.relativePath === unatIso)) {
+        setUnatIso(activeUnatDrive.images[0]?.relativePath ?? '');
+      }
+    } else {
+      setUnatIso('');
+    }
+  }, [unatDriveId, activeUnatDrive?.images.length, unatIso, activeUnatDrive]);
 
   useEffect(() => {
     if (activeImagesDrive) {
@@ -423,6 +459,85 @@ export const WinFormsPreview: React.FC<WinFormsPreviewProps> = ({
     setStageText(`${dryRun ? '[DRY-RUN] ' : ''}${t.imgRemoveSuccess}`);
   };
 
+  const buildUnattendedCliPreview = (): string => {
+    const driveLabel = activeUnatDrive ? getDriveLetter(activeUnatDrive, os) : os === 'windows' ? 'E:' : '/dev/sdb';
+    const parts = [
+      exeName,
+      'unattended', 'create',
+      '--drive', driveLabel,
+      '--image', unatIso || '/Windows11.iso',
+      '--os', unatOs,
+      '--hostname', unatHost.trim() || 'CROKET-PC',
+      '--user', unatUser.trim() || 'croket',
+      '--locale', unatLocale.trim() || 'es-ES',
+      '--keyboard', unatKb.trim() || 'es'
+    ];
+    if (unatKey.trim()) parts.push('--product-key', unatKey.trim());
+    if (unatOs === 'win11' && !unatBypassWin11) parts.push('--no-bypass-win11');
+    if (unatOs !== 'win11' && unatOs !== 'win10' && !unatEnableSsh) parts.push('--no-ssh');
+    parts.push('--json', '--lang', lang);
+    if (dryRun) parts.push('--dry-run');
+    return parts.join(' ');
+  };
+
+  const buildUnattendedDraftConfig = (): UnattendedConfig => {
+    const iso = unatIso || '/Windows11.iso';
+    const scriptPath = buildUnattendedScriptPath(iso, unatOs);
+    const base = {
+      imagePath: iso,
+      osFamily: unatOs,
+      computerName: unatHost.trim() || 'CROKET-PC',
+      username: unatUser.trim() || 'croket',
+      password: unatPass || 'ChangeMe2026!',
+      locale: unatLocale.trim() || 'es-ES',
+      keyboard: unatKb.trim() || 'es',
+      productKey: unatKey.trim() || undefined,
+      bypassWin11: unatBypassWin11,
+      enableSsh: unatEnableSsh,
+      timeoutSec: 10
+    };
+    return {
+      ...base,
+      scriptPath,
+      scriptContent: generateUnattendedScript(base)
+    };
+  };
+
+  const handleCreateUnattended = () => {
+    if (!activeUnatDrive || !unatIso) {
+      setProgressError(true);
+      setStageText(isEs ? 'Selecciona un pendrive Ventoy y una imagen ISO.' : 'Select a Ventoy USB drive and an ISO image.');
+      return;
+    }
+    const entry = buildUnattendedDraftConfig();
+    const cmd = buildUnattendedCliPreview();
+    setLastCliCmd(cmd);
+    if (!dryRun) {
+      const nextList = [
+        ...activeUnatDrive.unattended.filter(u => u.imagePath.toLowerCase() !== entry.imagePath.toLowerCase()),
+        entry
+      ];
+      onUpdateDriveUnattended(activeUnatDrive.id, nextList);
+    }
+    setProgressError(false);
+    setProgressPct(100);
+    setStageText(`${dryRun ? '[DRY-RUN] ' : ''}${t.unatCreated} (${entry.scriptPath})`);
+  };
+
+  const handleRemoveUnattended = (imagePath: string) => {
+    if (!activeUnatDrive) return;
+    const driveLabel = getDriveLetter(activeUnatDrive, os);
+    const cmd = `${exeName} unattended remove --drive ${driveLabel} --image ${imagePath} --yes --json --lang ${lang}${dryRun ? ' --dry-run' : ''}`;
+    setLastCliCmd(cmd);
+    if (!dryRun) {
+      const nextList = activeUnatDrive.unattended.filter(u => u.imagePath !== imagePath);
+      onUpdateDriveUnattended(activeUnatDrive.id, nextList);
+    }
+    setProgressError(false);
+    setProgressPct(100);
+    setStageText(`${dryRun ? '[DRY-RUN] ' : ''}${t.unatRemoved}`);
+  };
+
   const previewDriveForJson: SimulatedUsbDrive | null = activeImagesDrive
     ? { ...activeImagesDrive, images: draftImages, menuConfig: draftMenuConfig }
     : null;
@@ -494,7 +609,9 @@ export const WinFormsPreview: React.FC<WinFormsPreviewProps> = ({
             ['install', isEs ? '1. Instalar' : '1. Install'],
             ['update', isEs ? '2. Actualizar' : '2. Update'],
             ['images', isEs ? '3. Imágenes y Menú' : '3. Images & Boot Order'],
-            ['help', isEs ? '4. Ayuda / CLI' : '4. Help / CLI']
+            ['unattended', isEs ? '4. Desatendida' : '4. Unattended'],
+            ['catalog', isEs ? '5. Catálogo & Idiomas' : '5. Catalog & Langs'],
+            ['help', isEs ? '6. Ayuda / CLI' : '6. Help / CLI']
           ] as [DesktopTab, string][]
         ).map(([key, label]) => (
           <button
@@ -928,7 +1045,287 @@ export const WinFormsPreview: React.FC<WinFormsPreviewProps> = ({
           </div>
         )}
 
-        {/* TAB 4: HELP / CLI ARCHITECTURE */}
+        {/* TAB 4: UNATTENDED INSTALLATIONS (PHASE 4) */}
+        {tab === 'unattended' && (
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+            {/* Left: Profile Builder Form */}
+            <div className="space-y-3.5 xl:col-span-7">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs text-slate-400">{isEs ? 'Pendrive Ventoy' : 'Ventoy USB Drive'}</label>
+                  <select
+                    value={unatDriveId}
+                    onChange={e => setUnatDriveId(e.target.value)}
+                    disabled={busy || installedDrives.length === 0}
+                    className="w-full rounded border border-[#243040] bg-[#131C27] px-3 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                  >
+                    {installedDrives.length === 0 ? (
+                      <option value="">{t.updateNone}</option>
+                    ) : (
+                      installedDrives.map(d => (
+                        <option key={d.id} value={d.id}>
+                          {getDriveLetter(d, os)} - {d.name} ({d.images.length} ISOs)
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs text-slate-400">{isEs ? 'Imagen ISO destino' : 'Target ISO image'}</label>
+                  <select
+                    value={unatIso}
+                    onChange={e => setUnatIso(e.target.value)}
+                    disabled={busy || !activeUnatDrive || activeUnatDrive.images.length === 0}
+                    className="w-full rounded border border-[#243040] bg-[#131C27] px-3 py-2 font-mono text-xs text-white focus:border-cyan-400 focus:outline-none"
+                  >
+                    {!activeUnatDrive || activeUnatDrive.images.length === 0 ? (
+                      <option value="">{t.imgListEmpty}</option>
+                    ) : (
+                      activeUnatDrive.images.map(img => (
+                        <option key={img.relativePath} value={img.relativePath}>
+                          {img.relativePath}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs text-slate-400">{isEs ? 'Plantilla de sistema operativo' : 'OS Template Family'}</label>
+                  <select
+                    value={unatOs}
+                    onChange={e => setUnatOs(e.target.value as UnattendedOsFamily)}
+                    disabled={busy}
+                    className="w-full rounded border border-[#243040] bg-[#131C27] px-3 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                  >
+                    {(Object.keys(UNATTENDED_OS_LABELS) as UnattendedOsFamily[]).map(k => (
+                      <option key={k} value={k}>
+                        {UNATTENDED_OS_LABELS[k]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs text-slate-400">Hostname</label>
+                  <input
+                    type="text"
+                    value={unatHost}
+                    onChange={e => setUnatHost(e.target.value)}
+                    className="w-full rounded border border-[#243040] bg-[#131C27] px-3 py-1.5 font-mono text-xs text-white focus:border-cyan-400 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs text-slate-400">{isEs ? 'Usuario administrador' : 'Admin username'}</label>
+                  <input
+                    type="text"
+                    value={unatUser}
+                    onChange={e => setUnatUser(e.target.value)}
+                    className="w-full rounded border border-[#243040] bg-[#131C27] px-3 py-1.5 font-mono text-xs text-white focus:border-cyan-400 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs text-slate-400">{isEs ? 'Contraseña inicial' : 'Initial password'}</label>
+                  <input
+                    type="text"
+                    value={unatPass}
+                    onChange={e => setUnatPass(e.target.value)}
+                    className="w-full rounded border border-[#243040] bg-[#131C27] px-3 py-1.5 font-mono text-xs text-white focus:border-cyan-400 focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="mb-1 block text-xs text-slate-400">Locale</label>
+                    <input
+                      type="text"
+                      value={unatLocale}
+                      onChange={e => setUnatLocale(e.target.value)}
+                      className="w-full rounded border border-[#243040] bg-[#131C27] px-2.5 py-1.5 font-mono text-xs text-white focus:border-cyan-400 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-slate-400">{isEs ? 'Teclado' : 'Keyboard'}</label>
+                    <input
+                      type="text"
+                      value={unatKb}
+                      onChange={e => setUnatKb(e.target.value)}
+                      className="w-full rounded border border-[#243040] bg-[#131C27] px-2.5 py-1.5 font-mono text-xs text-white focus:border-cyan-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {(unatOs === 'win11' || unatOs === 'win10') && (
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-xs text-slate-400">
+                      {isEs ? 'Clave de producto Windows (opcional)' : 'Windows Product Key (optional)'}
+                    </label>
+                    <input
+                      type="text"
+                      value={unatKey}
+                      onChange={e => setUnatKey(e.target.value)}
+                      placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+                      className="w-full rounded border border-[#243040] bg-[#131C27] px-3 py-1.5 font-mono text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-4 text-xs text-slate-200">
+                {unatOs === 'win11' && (
+                  <label className="flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={unatBypassWin11}
+                      onChange={e => setUnatBypassWin11(e.target.checked)}
+                      className="h-4 w-4 accent-cyan-400"
+                    />
+                    <span>{isEs ? 'Omitir TPM / SecureBoot / RAM (LabConfig)' : 'Bypass TPM / SecureBoot / RAM (LabConfig)'}</span>
+                  </label>
+                )}
+                {unatOs !== 'win11' && unatOs !== 'win10' && (
+                  <label className="flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={unatEnableSsh}
+                      onChange={e => setUnatEnableSsh(e.target.checked)}
+                      className="h-4 w-4 accent-cyan-400"
+                    />
+                    <span>{isEs ? 'Activar servidor OpenSSH' : 'Enable OpenSSH server'}</span>
+                  </label>
+                )}
+              </div>
+
+              <div className="rounded border border-[#1E2937] bg-[#070B10] px-3 py-2">
+                <div className="mb-1 text-[11px] text-slate-500">CLI → ventoy2026:</div>
+                <div className="break-all font-mono text-[11px] text-cyan-300">{buildUnattendedCliPreview()}</div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={busy || !activeUnatDrive || !unatIso}
+                  onClick={handleCreateUnattended}
+                  className="rounded-md bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-cyan-400 disabled:opacity-40"
+                >
+                  {isEs ? 'Generar y vincular en auto_install' : 'Generate & bind to auto_install'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const draft = buildUnattendedDraftConfig();
+                    setPreviewScriptModal({ title: draft.scriptPath, content: draft.scriptContent });
+                  }}
+                  className="flex items-center gap-1.5 rounded border border-[#243040] bg-[#131C27] px-3 py-2 text-xs font-medium text-slate-200 hover:border-cyan-400 hover:text-white"
+                >
+                  <FileCode className="h-3.5 w-3.5" />
+                  <span>{isEs ? 'Vista previa del script' : 'Preview script'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Right: Assigned auto_install entries */}
+            <div className="space-y-3 xl:col-span-5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-slate-200">
+                  {isEs ? 'Plantillas vinculadas (auto_install)' : 'Linked templates (auto_install)'}
+                </span>
+                <span className="font-mono text-slate-400">
+                  {activeUnatDrive?.unattended.length ?? 0}
+                </span>
+              </div>
+
+              {!activeUnatDrive || activeUnatDrive.unattended.length === 0 ? (
+                <div className="rounded border border-[#1E2937] bg-[#0E151E] p-4 text-xs text-amber-300">
+                  {t.unatEmpty}
+                </div>
+              ) : (
+                <div className="divide-y divide-[#1E2937] rounded border border-[#1E2937] bg-[#0E151E]">
+                  {activeUnatDrive.unattended.map(item => (
+                    <div key={item.imagePath} className="space-y-1.5 p-3 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="truncate font-mono font-semibold text-white">{item.imagePath}</div>
+                          <div className="truncate font-mono text-[11px] text-cyan-300">{item.scriptPath}</div>
+                          <div className="mt-1 text-[11px] text-slate-400">
+                            {item.computerName} · {item.username} · {item.locale}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPreviewScriptModal({ title: item.scriptPath, content: item.scriptContent })
+                            }
+                            className="rounded border border-[#243040] bg-[#131C27] px-2 py-1 text-[11px] text-slate-200 hover:border-cyan-400"
+                          >
+                            {isEs ? 'Ver' : 'View'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveUnattended(item.imagePath)}
+                            className="rounded border border-rose-500/40 bg-rose-950/30 p-1 text-rose-300 hover:border-rose-400"
+                            title={isEs ? 'Eliminar' : 'Remove'}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 5: OFFICIAL ISO CATALOG (5A), TRANSLATIONS (5B) & IT REPAIR / SUPPORT (7 & 8) */}
+        {tab === 'catalog' && (
+          <CatalogAndTranslationsPanel
+            os={os}
+            lang={lang}
+            exeName={exeName}
+            installedDrives={installedDrives}
+            busy={busy}
+            dryRun={dryRun}
+            onRunCatalogDownload={(drive, ids, _pos, cliCmd, nextImages, nextMenuConfig) => {
+              runProgressTask(
+                cliCmd,
+                [
+                  {
+                    pct: 20,
+                    text: isEs
+                      ? `Conectando con repositorios oficiales (${ids.length} ISO)...`
+                      : `Connecting to official repositories (${ids.length} ISO)...`
+                  },
+                  {
+                    pct: 60,
+                    text: isEs
+                      ? 'Descargando en streaming y calculando SHA-256...'
+                      : 'Streaming download & verifying SHA-256...'
+                  },
+                  { pct: 90, text: t.imgAddStageJson },
+                  {
+                    pct: 100,
+                    text: isEs
+                      ? `${ids.length} ISO(s) oficiales instaladas y ordenadas en /ventoy/ventoy.json.`
+                      : `${ids.length} official ISO(s) installed and ordered in /ventoy/ventoy.json.`
+                  }
+                ],
+                () => {
+                  if (!dryRun) {
+                    onUpdateDriveImagesAndMenu(drive.id, nextImages, nextMenuConfig);
+                  }
+                }
+              );
+            }}
+          />
+        )}
+
+        {/* TAB 6: HELP / CLI ARCHITECTURE */}
         {tab === 'help' && (
           <div className="max-w-3xl space-y-4 text-xs leading-relaxed text-slate-300">
             <h3 className="text-sm font-semibold text-white">
@@ -936,16 +1333,21 @@ export const WinFormsPreview: React.FC<WinFormsPreviewProps> = ({
             </h3>
             <p>
               {isEs
-                ? 'Ventoy2026.WinForms (.NET 11) no duplica lógica de disco ni de ventoy.json: cada botón invoca a ventoy2026.exe mediante ProcessStartInfo.ArgumentList usando --json y --json-progress, garantizando coherencia total entre la consola y la aplicación de escritorio.'
-                : 'Ventoy2026.WinForms (.NET 11) never duplicates disk or ventoy.json logic: every button invokes ventoy2026.exe via ProcessStartInfo.ArgumentList using --json and --json-progress, guaranteeing a single source of truth.'}
+                ? 'Ventoy2026.WinForms (.NET 11) no duplica lógica de disco, ventoy.json, catálogo oficial ni plantillas desatendidas: cada botón invoca a ventoy2026.exe mediante ProcessStartInfo.ArgumentList usando --json y --json-progress, garantizando coherencia total entre la consola y la aplicación de escritorio.'
+                : 'Ventoy2026.WinForms (.NET 11) never duplicates disk, ventoy.json, catalog, or unattended logic: every button invokes ventoy2026.exe via ProcessStartInfo.ArgumentList using --json and --json-progress, guaranteeing a single source of truth.'}
             </p>
             <div className="space-y-1.5 rounded border border-[#1E2937] bg-[#070B10] p-4 font-mono text-cyan-200">
               <div>{exeName} list --json</div>
               <div>{exeName} install --drive E: --partition mbr --fs exfat --cluster default --align4k true --yes --json-progress</div>
               <div>{exeName} update --all --yes --json-progress</div>
               <div>{exeName} images list --drive E: --json</div>
-              <div>{exeName} images add --drive E: --file C:\ISOs\ubuntu.iso --folder ISO --alias &quot;Ubuntu&quot; --json-progress</div>
               <div>{exeName} menu order --drive E: --images &quot;/a.iso,/b.iso&quot; --default &quot;/a.iso&quot; --timeout 10 --mode list --json</div>
+              <div>{exeName} unattended create --drive E: --image /Windows11.iso --os win11 --hostname CROKET-PC --user croket --locale es-ES --json</div>
+              <div>{exeName} catalog list --json</div>
+              <div>{exeName} catalog download --drive E: --ids ubuntu-24.04-desktop,debian-12-netinst --position top --json-progress</div>
+              <div>{exeName} lang list --json</div>
+              <div>{exeName} lang import --file pt-BR.crkwtranslation --json</div>
+              <div>{exeName} repair install --drive E: --include-support --json-progress</div>
             </div>
           </div>
         )}
@@ -1160,6 +1562,26 @@ export const WinFormsPreview: React.FC<WinFormsPreviewProps> = ({
             </div>
             <pre className="max-h-80 overflow-auto rounded border border-[#1E2937] bg-[#070B10] p-3.5 font-mono text-xs text-cyan-200">
               {buildVentoyJsonPreview(previewDriveForJson)}
+            </pre>
+          </div>
+        </div>
+      )}
+
+      {previewScriptModal && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-2xl space-y-3 rounded-lg border border-[#243040] bg-[#0E151E] p-5">
+            <div className="flex items-center justify-between">
+              <div className="font-mono text-xs font-bold text-cyan-300">{previewScriptModal.title}</div>
+              <button
+                type="button"
+                onClick={() => setPreviewScriptModal(null)}
+                className="text-slate-400 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <pre className="max-h-96 overflow-auto rounded border border-[#1E2937] bg-[#070B10] p-3.5 font-mono text-xs text-cyan-200">
+              {previewScriptModal.content}
             </pre>
           </div>
         </div>

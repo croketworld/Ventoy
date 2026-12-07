@@ -23,9 +23,12 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             ui.RenderOption(1, loc.T("menu.main.install"));
             ui.RenderOption(2, loc.T("menu.main.update"));
             ui.RenderOption(3, loc.T("menu.main.images"));
-            ui.RenderOption(4, loc.T("menu.main.language"));
-            ui.RenderOption(5, loc.T("menu.main.help"));
-            ui.RenderOption(6, loc.T("menu.main.exit"));
+            ui.RenderOption(4, loc.T("menu.main.unattended"));
+            ui.RenderOption(5, loc.T("menu.main.catalog"));
+            ui.RenderOption(6, loc.T("menu.main.repair"));
+            ui.RenderOption(7, loc.T("menu.main.language"));
+            ui.RenderOption(8, loc.T("menu.main.help"));
+            ui.RenderOption(9, loc.T("menu.main.exit"));
 
             var input = ui.ReadPrompt(loc.T("menu.prompt"));
             switch (input)
@@ -40,12 +43,21 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
                     await RunImagesAndBootMenuAsync(ct);
                     break;
                 case "4":
-                    RunLanguageMenu();
+                    await RunUnattendedMenuAsync(ct);
                     break;
                 case "5":
-                    RunHelpScreen();
+                    await RunCatalogDownloadMenuAsync(ct);
                     break;
                 case "6":
+                    await RunRepairAndSupportMenuAsync(ct);
+                    break;
+                case "7":
+                    RunLanguageMenu();
+                    break;
+                case "8":
+                    RunHelpScreen();
+                    break;
+                case "9":
                     Console.WriteLine();
                     ui.WriteInfo(loc.T("menu.bye"));
                     return;
@@ -62,27 +74,55 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         var loc = orchestrator.Localization;
         while (true)
         {
+            loc.ReloadExternalPacks();
+            var packs = loc.AvailablePacks;
+
             ui.RenderSectionHeader(loc.T("lang.header"));
-            ui.RenderOption(1, loc.T("lang.es"), isDefault: loc.CurrentLanguage == AppLanguage.Spanish);
-            ui.RenderOption(2, loc.T("lang.en"), isDefault: loc.CurrentLanguage == AppLanguage.English);
+            for (int i = 0; i < packs.Count; i++)
+            {
+                var p = packs[i];
+                var active = p.LocaleCode.Equals(loc.CurrentLocaleCode, StringComparison.OrdinalIgnoreCase);
+                var badge = p.Format == TranslationPackFormat.BuiltIn ? "built-in" : p.Format.ToString();
+                ui.RenderOption(i + 1, $"{p.DisplayName} [{p.LocaleCode} · {badge}]", isDefault: active);
+            }
+
+            int importIdx = packs.Count + 1;
+            Console.WriteLine();
+            ui.RenderOption(importIdx, "Import .json / .crkwtranslation", isSecondary: true);
             ui.RenderBackOption(0);
 
             var choice = ui.ReadPrompt(loc.T("menu.prompt"));
             if (choice == "0") return;
 
-            if (choice == "1")
+            if (int.TryParse(choice, out var idx))
             {
-                loc.SetLanguage(AppLanguage.Spanish);
-                ui.WriteSuccess(loc.T("lang.changed"));
-                ui.WaitForEnter();
-                return;
-            }
-            if (choice == "2")
-            {
-                loc.SetLanguage(AppLanguage.English);
-                ui.WriteSuccess(loc.T("lang.changed"));
-                ui.WaitForEnter();
-                return;
+                if (idx >= 1 && idx <= packs.Count)
+                {
+                    loc.TrySetLanguage(packs[idx - 1].LocaleCode);
+                    ui.WriteSuccess(loc.T("lang.changed"));
+                    ui.WaitForEnter();
+                    return;
+                }
+                if (idx == importIdx)
+                {
+                    var path = ui.ReadPrompt(loc.T("lang.import_prompt"));
+                    if (path != "0" && !string.IsNullOrWhiteSpace(path))
+                    {
+                        try
+                        {
+                            var imported = loc.ImportExternalPack(path.Trim('"'));
+                            loc.TrySetLanguage(imported.LocaleCode);
+                            ui.WriteSuccess(loc.T("lang.imported", imported.DisplayName, imported.LocaleCode));
+                            ui.WaitForEnter();
+                        }
+                        catch (Exception ex)
+                        {
+                            ui.WriteError(ex.Message);
+                            ui.WaitForEnter();
+                        }
+                    }
+                    continue;
+                }
             }
 
             ui.WriteError(loc.T("menu.invalid"));
@@ -977,6 +1017,375 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         Console.WriteLine(orchestrator.BuildVentoyJsonPreview(config));
         ui.RenderBackOption(0);
         ui.ReadPrompt(loc.T("menu.prompt"));
+    }
+
+    // =========================================================================
+    // PHASE 4: Unattended OS Installations (auto_install + /ventoy/scripts/)
+    // =========================================================================
+
+    private async Task RunUnattendedMenuAsync(CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+
+        while (true)
+        {
+            ui.RenderSectionHeader(loc.T("menu.main.unattended").ToUpperInvariant());
+            var installedDrives = await orchestrator.GetInstalledDrivesAsync(ct);
+
+            if (installedDrives.Count == 0)
+            {
+                ui.WriteWarning(loc.T("drive.none_installed"));
+                Console.WriteLine();
+            }
+            else
+            {
+                Console.WriteLine($"  {loc.T("images.select_drive.hint")}");
+                Console.WriteLine();
+                var tag = loc.T("drive.installed_tag");
+                for (int i = 0; i < installedDrives.Count; i++)
+                {
+                    ui.RenderOption(i + 1, installedDrives[i].GetDisplayLabel(tag));
+                }
+                Console.WriteLine();
+            }
+
+            int refreshOption = installedDrives.Count + 1;
+            ui.RenderOption(refreshOption, loc.T("menu.refresh"), isSecondary: true);
+            ui.RenderBackOption(0);
+
+            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            if (raw == "0") return;
+
+            if (int.TryParse(raw, out var idx))
+            {
+                if (idx == refreshOption) continue;
+                if (idx >= 1 && idx <= installedDrives.Count)
+                {
+                    await RunDriveUnattendedHubAsync(installedDrives[idx - 1], ct);
+                    continue;
+                }
+            }
+
+            ui.WriteError(loc.T("menu.invalid"));
+            await Task.Delay(700, ct);
+        }
+    }
+
+    private async Task RunDriveUnattendedHubAsync(UsbDriveInfo drive, CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+
+        while (true)
+        {
+            ui.RenderSectionHeader(loc.T("unattended.header", drive.DriveLetterOrMount));
+            ui.RenderOption(1, loc.T("unattended.hub.list"));
+            ui.RenderOption(2, loc.T("unattended.hub.create"));
+            ui.RenderOption(3, loc.T("unattended.hub.remove"));
+            ui.RenderOption(4, loc.T("images.hub.json"));
+            ui.RenderBackOption(0);
+
+            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            switch (raw)
+            {
+                case "0":
+                    return;
+                case "1":
+                    await ShowUnattendedListScreenAsync(drive, ct);
+                    break;
+                case "2":
+                    await RunCreateUnattendedFlowAsync(drive, ct);
+                    break;
+                case "3":
+                    await RunRemoveUnattendedFlowAsync(drive, ct);
+                    break;
+                case "4":
+                    await ShowVentoyJsonPreviewScreenAsync(drive, ct);
+                    break;
+                default:
+                    ui.WriteError(loc.T("menu.invalid"));
+                    await Task.Delay(700, ct);
+                    break;
+            }
+        }
+    }
+
+    private async Task ShowUnattendedListScreenAsync(UsbDriveInfo drive, CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+        while (true)
+        {
+            ui.RenderSectionHeader(loc.T("unattended.header", drive.DriveLetterOrMount));
+            var items = await orchestrator.ListUnattendedAsync(drive, ct);
+
+            if (items.Count == 0)
+            {
+                ui.WriteWarning(loc.T("unattended.empty"));
+            }
+            else
+            {
+                for (int i = 0; i < items.Count; i++)
+                {
+                    Console.Write("  ");
+                    ConsoleRenderer.WriteInline($"#{i + 1,-2} ", ConsoleColor.Cyan);
+                    ConsoleRenderer.WriteInline(items[i].Image, ConsoleColor.White);
+                    ConsoleRenderer.WriteInline($"  →  {string.Join(", ", items[i].Templates)}", ConsoleColor.Green);
+                    ConsoleRenderer.WriteInline($"  (timeout: {items[i].Timeout}s)", ConsoleColor.DarkGray);
+                    Console.WriteLine();
+                }
+            }
+
+            ui.RenderBackOption(0);
+            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            if (raw is "0" or "") return;
+        }
+    }
+
+    private async Task RunCreateUnattendedFlowAsync(UsbDriveInfo drive, CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+        var images = await orchestrator.ListImagesAsync(drive, ct);
+
+        ui.RenderSectionHeader(loc.T("unattended.header", drive.DriveLetterOrMount));
+        if (images.Count == 0)
+        {
+            ui.WriteWarning(loc.T("images.list.empty"));
+            ui.RenderBackOption(0);
+            ui.ReadPrompt(loc.T("menu.prompt"));
+            return;
+        }
+
+        Console.WriteLine($"  {loc.T("unattended.pick_iso")}");
+        Console.WriteLine();
+        for (int i = 0; i < images.Count; i++)
+        {
+            ui.RenderOption(i + 1, $"{images[i].RelativePath} ({images[i].FormattedSize})");
+        }
+        ui.RenderBackOption(0);
+
+        var isoRaw = ui.ReadPrompt(loc.T("menu.prompt"));
+        if (isoRaw == "0") return;
+        if (!int.TryParse(isoRaw, out var isoIdx) || isoIdx < 1 || isoIdx > images.Count)
+        {
+            ui.WriteError(loc.T("menu.invalid"));
+            await Task.Delay(700, ct);
+            return;
+        }
+        var selectedIso = images[isoIdx - 1];
+
+        ui.RenderSectionHeader(loc.T("unattended.header", drive.DriveLetterOrMount));
+        Console.WriteLine($"  {loc.T("unattended.pick_os")}");
+        Console.WriteLine();
+        ui.RenderOption(1, "Windows 11 (autounattend.xml)", isDefault: true);
+        ui.RenderOption(2, "Windows 10 (autounattend.xml)");
+        ui.RenderOption(3, "Ubuntu Autoinstall (cloud-init user-data)");
+        ui.RenderOption(4, "Debian Preseed (preseed.cfg)");
+        ui.RenderOption(5, "Fedora / RHEL Kickstart (ks.cfg)");
+        ui.RenderBackOption(0);
+
+        var osRaw = ui.ReadPrompt($"{loc.T("menu.prompt")} [1]");
+        if (osRaw == "0") return;
+        var osFamily = osRaw switch
+        {
+            "" or "1" => UnattendedOsFamily.Windows11,
+            "2" => UnattendedOsFamily.Windows10,
+            "3" => UnattendedOsFamily.UbuntuAutoinstall,
+            "4" => UnattendedOsFamily.DebianPreseed,
+            "5" => UnattendedOsFamily.FedoraKickstart,
+            _ => UnattendedOsFamily.Windows11
+        };
+
+        var defaultLocale = loc.CurrentLanguage == AppLanguage.Spanish ? "es-ES" : "en-GB";
+        var defaultKb = loc.CurrentLanguage == AppLanguage.Spanish ? "es" : "gb";
+
+        var hostname = ui.ReadPrompt(loc.T("unattended.prompt_host"));
+        if (string.IsNullOrWhiteSpace(hostname)) hostname = "CROKET-PC";
+
+        var username = ui.ReadPrompt(loc.T("unattended.prompt_user"));
+        if (string.IsNullOrWhiteSpace(username)) username = "croket";
+
+        var password = ui.ReadPrompt(loc.T("unattended.prompt_pass"));
+        if (string.IsNullOrWhiteSpace(password)) password = "ChangeMe2026!";
+
+        var locale = ui.ReadPrompt(loc.T("unattended.prompt_locale"));
+        if (string.IsNullOrWhiteSpace(locale)) locale = defaultLocale;
+
+        var kb = ui.ReadPrompt(loc.T("unattended.prompt_kb"));
+        if (string.IsNullOrWhiteSpace(kb)) kb = defaultKb;
+
+        string? productKey = null;
+        bool bypassWin11 = true;
+        bool enableSsh = true;
+
+        if (osFamily is UnattendedOsFamily.Windows11 or UnattendedOsFamily.Windows10)
+        {
+            var pk = ui.ReadPrompt(loc.T("unattended.prompt_key"));
+            if (!string.IsNullOrWhiteSpace(pk)) productKey = pk;
+
+            if (osFamily == UnattendedOsFamily.Windows11)
+            {
+                var bp = ui.ReadYesNoOrBack(loc.T("unattended.prompt_bypass"), defaultYes: true, allowBack: true);
+                if (bp is null) return;
+                bypassWin11 = bp.Value;
+            }
+        }
+        else
+        {
+            var ssh = ui.ReadYesNoOrBack(loc.T("unattended.prompt_ssh"), defaultYes: true, allowBack: true);
+            if (ssh is null) return;
+            enableSsh = ssh.Value;
+        }
+
+        var profile = new UnattendedProfile
+        {
+            TargetImagePath = selectedIso.RelativePath,
+            OsFamily = osFamily,
+            ComputerName = hostname,
+            Username = username,
+            Password = password,
+            Locale = locale,
+            KeyboardLayout = kb,
+            ProductKey = productKey,
+            BypassWin11Requirements = bypassWin11,
+            EnableSsh = enableSsh
+        };
+
+        var result = await orchestrator.CreateUnattendedAsync(drive, profile, dryRun, ct);
+        Console.WriteLine();
+        if (result.Success) ui.WriteSuccess(result.Message);
+        else ui.WriteError(result.Message);
+
+        ui.WaitForEnter();
+    }
+
+    private async Task RunRemoveUnattendedFlowAsync(UsbDriveInfo drive, CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+        while (true)
+        {
+            ui.RenderSectionHeader(loc.T("unattended.header", drive.DriveLetterOrMount));
+            var items = await orchestrator.ListUnattendedAsync(drive, ct);
+
+            if (items.Count == 0)
+            {
+                ui.WriteWarning(loc.T("unattended.empty"));
+                ui.RenderBackOption(0);
+                var back = ui.ReadPrompt(loc.T("menu.prompt"));
+                if (back is "0" or "") return;
+                continue;
+            }
+
+            for (int i = 0; i < items.Count; i++)
+            {
+                ui.RenderOption(i + 1, $"{items[i].Image} → {string.Join(", ", items[i].Templates)}");
+            }
+            ui.RenderBackOption(0);
+
+            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            if (raw == "0") return;
+
+            if (int.TryParse(raw, out var idx) && idx >= 1 && idx <= items.Count)
+            {
+                var res = await orchestrator.RemoveUnattendedAsync(drive, items[idx - 1].Image, deleteScriptFile: true, dryRun, ct);
+                if (res.Success) ui.WriteSuccess(res.Message);
+                else ui.WriteError(res.Message);
+                ui.WaitForEnter();
+                return;
+            }
+
+            ui.WriteError(loc.T("menu.invalid"));
+            await Task.Delay(700, ct);
+        }
+    }
+
+    // =========================================================================
+    // PHASE 5A: Official OS ISO Catalog Downloader
+    // =========================================================================
+
+    private async Task RunCatalogDownloadMenuAsync(CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+        var drives = await orchestrator.GetInstalledDrivesAsync(ct);
+        if (drives.Count == 0)
+        {
+            ui.WriteWarning(loc.T("drive.none_installed"));
+            ui.WaitForEnter();
+            return;
+        }
+
+        ui.RenderSectionHeader(loc.T("catalog.header", drives[0].DriveLetterOrMount));
+        var catalog = orchestrator.IsoCatalog.GetCatalog();
+        for (int i = 0; i < catalog.Count; i++)
+        {
+            var c = catalog[i];
+            ui.RenderOption(i + 1, $"[{c.Category}] {c.Name} ({c.EstimatedSizeMb} MB)");
+        }
+        ui.RenderBackOption(0);
+
+        var pick = ui.ReadPrompt(loc.T("catalog.pick_ids"));
+        if (pick is "0" or "") return;
+
+        var selectedIds = new List<string>();
+        foreach (var token in pick.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (int.TryParse(token, out var idx) && idx >= 1 && idx <= catalog.Count)
+                selectedIds.Add(catalog[idx - 1].Id);
+        }
+
+        if (selectedIds.Count == 0) return;
+
+        var posInput = ui.ReadPrompt(loc.T("catalog.pick_pos"));
+        var pos = posInput == "1" ? IsoInsertPosition.Top : IsoInsertPosition.Bottom;
+
+        var res = await orchestrator.IsoCatalog.DownloadAndInstallAsync(
+            new CatalogDownloadRequest(drives[0], selectedIds, "ISO", pos, VerifySha256: true, DryRun: dryRun),
+            new Progress<OperationProgress>(ui.RenderProgressBar),
+            ct);
+
+        Console.WriteLine();
+        if (res.Success) ui.WriteSuccess(res.Message);
+        else ui.WriteError(res.Message);
+        ui.WaitForEnter();
+    }
+
+    // =========================================================================
+    // PHASE 7 & 8: Bundled IT Repair ISO & Bootable Support ISO (F8)
+    // =========================================================================
+
+    private async Task RunRepairAndSupportMenuAsync(CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+        var drives = await orchestrator.GetInstalledDrivesAsync(ct);
+        if (drives.Count == 0)
+        {
+            ui.WriteWarning(loc.T("drive.none_installed"));
+            ui.WaitForEnter();
+            return;
+        }
+
+        var drive = drives[0];
+        while (true)
+        {
+            ui.RenderSectionHeader(loc.T("repair.header", drive.DriveLetterOrMount));
+            ui.RenderOption(1, loc.T("repair.install_it"));
+            ui.RenderOption(2, loc.T("repair.install_support"));
+            ui.RenderBackOption(0);
+
+            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            if (raw == "0") return;
+
+            OperationResult? res = raw switch
+            {
+                "1" => await orchestrator.IsoCatalog.InstallBundledItRepairIsoAsync(drive, dryRun, new Progress<OperationProgress>(ui.RenderProgressBar), ct),
+                "2" => await orchestrator.IsoCatalog.InstallBundledSupportIsoAsync(drive, dryRun, new Progress<OperationProgress>(ui.RenderProgressBar), ct),
+                _ => null
+            };
+
+            if (res is null) continue;
+            Console.WriteLine();
+            if (res.Success) ui.WriteSuccess(res.Message);
+            else ui.WriteError(res.Message);
+            ui.WaitForEnter();
+        }
     }
 
     private static string FormatFileSystemName(FileSystemType fs) => fs switch

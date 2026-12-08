@@ -194,7 +194,7 @@ public sealed class IsoCatalogService : IIsoCatalogService
         _loc = loc;
         _imageManager = imageManager;
         _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromHours(2) };
-        if (!_http.DefaultRequestHeaders.UserAgent.Any())
+        if (_http.DefaultRequestHeaders.UserAgent.Count == 0)
         {
             _http.DefaultRequestHeaders.UserAgent.ParseAdd("Ventoy2026-CroketWorld/5.0 (+https://croket.tech)");
         }
@@ -213,6 +213,7 @@ public sealed class IsoCatalogService : IIsoCatalogService
         IProgress<OperationProgress>? progress = null,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(request);
         if (request.OrderedCatalogIds.Count == 0)
             return OperationResult.Fail("No catalog ISO IDs were selected.");
 
@@ -308,7 +309,7 @@ public sealed class IsoCatalogService : IIsoCatalogService
         if (!saveResult.Success)
             return saveResult;
 
-        progress?.Report(new OperationProgress(100, _loc.T("progress.completed"), IsCompleted: true));
+        progress?.Report(new OperationProgress(100, _loc.T("progress.completed"), isCompleted: true));
         return OperationResult.Ok(
             _loc.T("catalog.completed", entries.Count, request.Drive.DriveLetterOrMount),
             request.DryRun ? "[dry-run] catalog download + /ventoy/ventoy.json" : "/ventoy/ventoy.json");
@@ -379,7 +380,7 @@ public sealed class IsoCatalogService : IIsoCatalogService
             return OperationResult.Ok();
         }
 
-        using var response = await _http.GetAsync(entry.OfficialDownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
+        using var response = await _http.GetAsync(new Uri(entry.OfficialDownloadUrl), HttpCompletionOption.ResponseHeadersRead, ct);
         if (!response.IsSuccessStatusCode)
             return OperationResult.Fail($"HTTP {(int)response.StatusCode} downloading {entry.OfficialDownloadUrl}");
 

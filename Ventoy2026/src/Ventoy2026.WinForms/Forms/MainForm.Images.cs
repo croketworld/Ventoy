@@ -156,7 +156,7 @@ public sealed partial class MainForm
             drive.DriveLetterOrMount,
             filePath,
             targetSubFolder: "ISO",
-            alias: null,
+            menuAlias: null,
             _chkDryRun.Checked,
             CurrentLocaleCode,
             CreateUiProgress(),
@@ -182,7 +182,7 @@ public sealed partial class MainForm
             img.Alias ?? string.Empty,
             IsEs);
 
-        if (prompt.ShowDialog(this) != DialogResult.OK)
+        if (await prompt.ShowDialogAsync(this) != DialogResult.OK)
         {
             return;
         }
@@ -293,6 +293,6 @@ public sealed partial class MainForm
             IsEs ? "Configuración activa del menú Ventoy" : "Active Ventoy boot menu configuration",
             json,
             IsEs);
-        preview.ShowDialog(this);
+        await preview.ShowDialogAsync(this);
     }
 }

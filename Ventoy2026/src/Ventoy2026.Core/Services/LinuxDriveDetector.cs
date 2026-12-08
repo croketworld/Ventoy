@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json;
 using Ventoy2026.Core.Models;
@@ -35,21 +36,24 @@ public sealed class LinuxDriveDetector : IDriveDetector
 
     public async Task<IReadOnlyList<UsbDriveInfo>> GetConnectedUsbDrivesAsync(CancellationToken cancellationToken = default)
     {
-        try
+        var psi = new ProcessStartInfo
         {
-            var psi = new ProcessStartInfo
-            {
-                FileName = "lsblk",
-                ArgumentList = { "-J", "-b", "-o", "NAME,PATH,TRAN,RM,TYPE,SIZE,MODEL,LABEL,PTTYPE,MOUNTPOINT" },
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
+            FileName = "lsblk",
+            ArgumentList = { "-J", "-b", "-o", "NAME,PATH,TRAN,RM,TYPE,SIZE,MODEL,LABEL,PTTYPE,MOUNTPOINT" },
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
 
-            using var process = Process.Start(psi);
-            if (process is null) return [];
+        Process? process = null;
+        try { process = Process.Start(psi); }
+        catch (Win32Exception) { return []; }
+        catch (InvalidOperationException) { return []; }
 
+        if (process is null) return [];
+        using (process)
+        {
             var stdout = await process.StandardOutput.ReadToEndAsync(cancellationToken);
             await process.WaitForExitAsync(cancellationToken);
 
@@ -58,95 +62,97 @@ public sealed class LinuxDriveDetector : IDriveDetector
                 return [];
             }
 
-            using var doc = JsonDocument.Parse(stdout);
-            if (!doc.RootElement.TryGetProperty("blockdevices", out var devices))
+            JsonDocument? doc = null;
+            try { doc = JsonDocument.Parse(stdout); }
+            catch (JsonException) { return []; }
+
+            using (doc)
             {
-                return [];
-            }
-
-            var drives = new List<UsbDriveInfo>();
-
-            foreach (var dev in devices.EnumerateArray())
-            {
-                var type = dev.TryGetProperty("type", out var tp) ? tp.GetString() : null;
-                if (!string.Equals(type, "disk", StringComparison.OrdinalIgnoreCase)) continue;
-
-                var tran = dev.TryGetProperty("tran", out var tr) ? tr.GetString() : null;
-                var rm = dev.TryGetProperty("rm", out var r) && (r.ValueKind == JsonValueKind.True || (r.ValueKind == JsonValueKind.String && r.GetString() == "1"));
-
-                // Match USB transport or removable USB sysfs symlink
-                var isUsb = string.Equals(tran, "usb", StringComparison.OrdinalIgnoreCase) || rm;
-                if (!isUsb) continue;
-
-                var path = dev.TryGetProperty("path", out var p) ? p.GetString() : null;
-                if (string.IsNullOrWhiteSpace(path)) continue;
-
-                var model = dev.TryGetProperty("model", out var m) ? m.GetString()?.Trim() : null;
-                var size = dev.TryGetProperty("size", out var sz) && sz.ValueKind == JsonValueKind.Number
-                    ? sz.GetInt64()
-                    : 0;
-                var ptType = dev.TryGetProperty("pttype", out var pt) ? pt.GetString() : null;
-
-                string? dataLabel = null;
-                string? dataMountPoint = null;
-                bool isVentoy = false;
-
-                if (dev.TryGetProperty("children", out var children) && children.ValueKind == JsonValueKind.Array)
+                if (!doc.RootElement.TryGetProperty("blockdevices", out var devices))
                 {
-                    foreach (var child in children.EnumerateArray())
-                    {
-                        var childLabel = child.TryGetProperty("label", out var cl) ? cl.GetString() : null;
-                        var childMount = child.TryGetProperty("mountpoint", out var cm) ? cm.GetString() : null;
-                        var childSize = child.TryGetProperty("size", out var cs) && cs.ValueKind == JsonValueKind.Number
-                            ? cs.GetInt64()
-                            : 0;
-
-                        if (string.Equals(childLabel, "VTOYEFI", StringComparison.OrdinalIgnoreCase) ||
-                            childSize == VentoyEfiPartitionBytes)
-                        {
-                            isVentoy = true;
-                        }
-                        else
-                        {
-                            if (string.IsNullOrWhiteSpace(dataLabel) && !string.IsNullOrWhiteSpace(childLabel))
-                            {
-                                dataLabel = childLabel.Trim();
-                            }
-                            if (string.IsNullOrWhiteSpace(dataMountPoint) && !string.IsNullOrWhiteSpace(childMount))
-                            {
-                                dataMountPoint = childMount.Trim();
-                            }
-                        }
-                    }
+                    return [];
                 }
 
-                PartitionStyle? style = ptType?.Equals("gpt", StringComparison.OrdinalIgnoreCase) == true
-                    ? PartitionStyle.Gpt
-                    : ptType?.Equals("dos", StringComparison.OrdinalIgnoreCase) == true
-                        ? PartitionStyle.Mbr
-                        : null;
+                return ParseBlockDevices(devices);
+            }
+        }
+    }
 
-                drives.Add(new UsbDriveInfo
+    private static List<UsbDriveInfo> ParseBlockDevices(JsonElement devices)
+    {
+        var drives = new List<UsbDriveInfo>();
+
+        foreach (var dev in devices.EnumerateArray())
+        {
+            var type = dev.TryGetProperty("type", out var tp) ? tp.GetString() : null;
+            if (!string.Equals(type, "disk", StringComparison.OrdinalIgnoreCase)) continue;
+
+            var tran = dev.TryGetProperty("tran", out var tr) ? tr.GetString() : null;
+            var rm = dev.TryGetProperty("rm", out var r) && (r.ValueKind == JsonValueKind.True || (r.ValueKind == JsonValueKind.String && r.GetString() == "1"));
+
+            var isUsb = string.Equals(tran, "usb", StringComparison.OrdinalIgnoreCase) || rm;
+            if (!isUsb) continue;
+
+            var path = dev.TryGetProperty("path", out var p) ? p.GetString() : null;
+            if (string.IsNullOrWhiteSpace(path)) continue;
+
+            var model = dev.TryGetProperty("model", out var m) ? m.GetString()?.Trim() : null;
+            var size = dev.TryGetProperty("size", out var sz) && sz.ValueKind == JsonValueKind.Number
+                ? sz.GetInt64()
+                : 0;
+            var ptType = dev.TryGetProperty("pttype", out var pt) ? pt.GetString() : null;
+
+            string? dataLabel = null;
+            string? dataMountPoint = null;
+            bool isVentoy = false;
+
+            if (dev.TryGetProperty("children", out var children) && children.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var child in children.EnumerateArray())
                 {
-                    DevicePath = path,
-                    PhysicalDriveNumber = null,
-                    DriveLetterOrMount = path,
-                    Name = string.IsNullOrWhiteSpace(model) ? "USB Storage Device" : model,
-                    VolumeLabel = dataLabel,
-                    DataPartitionMountPoint = dataMountPoint,
-                    SizeBytes = size,
-                    IsVentoyInstalled = isVentoy,
-                    InstalledVentoyVersion = isVentoy ? "Ventoy" : null,
-                    ExistingPartitionStyle = style
-                });
+                    var childLabel = child.TryGetProperty("label", out var cl) ? cl.GetString() : null;
+                    var childMount = child.TryGetProperty("mountpoint", out var cm) ? cm.GetString() : null;
+                    var childSize = child.TryGetProperty("size", out var cs) && cs.ValueKind == JsonValueKind.Number
+                        ? cs.GetInt64()
+                        : 0;
+
+                    if (string.Equals(childLabel, "VTOYEFI", StringComparison.OrdinalIgnoreCase) ||
+                        childSize == VentoyEfiPartitionBytes)
+                    {
+                        isVentoy = true;
+                    }
+                    else
+                    {
+                        if (string.IsNullOrWhiteSpace(dataLabel) && !string.IsNullOrWhiteSpace(childLabel))
+                            dataLabel = childLabel.Trim();
+                        if (string.IsNullOrWhiteSpace(dataMountPoint) && !string.IsNullOrWhiteSpace(childMount))
+                            dataMountPoint = childMount.Trim();
+                    }
+                }
             }
 
-            return drives;
+            PartitionStyle? style = ptType?.Equals("gpt", StringComparison.OrdinalIgnoreCase) == true
+                ? PartitionStyle.Gpt
+                : ptType?.Equals("dos", StringComparison.OrdinalIgnoreCase) == true
+                    ? PartitionStyle.Mbr
+                    : null;
+
+            drives.Add(new UsbDriveInfo
+            {
+                DevicePath = path,
+                PhysicalDriveNumber = null,
+                DriveLetterOrMount = path,
+                Name = string.IsNullOrWhiteSpace(model) ? "USB Storage Device" : model,
+                VolumeLabel = dataLabel,
+                DataPartitionMountPoint = dataMountPoint,
+                SizeBytes = size,
+                IsVentoyInstalled = isVentoy,
+                InstalledVentoyVersion = isVentoy ? "Ventoy" : null,
+                ExistingPartitionStyle = style
+            });
         }
-        catch
-        {
-            return [];
-        }
+
+        return drives;
     }
 
     private static bool CommandExists(string command)

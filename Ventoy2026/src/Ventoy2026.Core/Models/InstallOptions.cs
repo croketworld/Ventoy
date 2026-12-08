@@ -56,7 +56,7 @@ public sealed record ClusterSizeOption(string Key, string DisplayLabel, int? Siz
             return true;
         }
 
-        var normalized = raw.Trim().ToLowerInvariant().Replace(" ", "");
+        var normalized = raw.Trim().ToUpperInvariant().Replace(" ", "", StringComparison.Ordinal);
         var match = All.FirstOrDefault(c => c.Key.Equals(normalized, StringComparison.OrdinalIgnoreCase));
         if (match is not null)
         {
@@ -75,11 +75,11 @@ public sealed record InstallOptions
     public PartitionStyle PartitionStyle { get; init; } = PartitionStyle.Mbr;
     public FileSystemType FileSystem { get; init; } = FileSystemType.ExFat;
     public ClusterSizeOption ClusterSize { get; init; } = ClusterSizeOption.Default;
-    public long ReservedSpaceMb { get; init; } = 0;
+    public long ReservedSpaceMb { get; init; }
     public bool AlignPartition4Kb { get; init; } = true;
     public bool SecureBootSupport { get; init; } = true;
     public string VolumeLabel { get; init; } = "Ventoy";
-    public bool DryRun { get; init; } = false;
+    public bool DryRun { get; init; }
 }
 
 public static partial class SpaceSizeParser
@@ -110,8 +110,8 @@ public static partial class SpaceSizeParser
             return false;
         }
 
-        var unit = match.Groups[2].Value.ToLowerInvariant();
-        var mb = unit is "gb" or "g" ? value * 1024d : value;
+        var unit = match.Groups[2].Value.ToUpperInvariant();
+        var mb = unit is "GB" or "G" ? value * 1024d : value;
         if (mb < 1 || mb > 1024d * 1024d * 16d)
         {
             return false;
@@ -129,7 +129,7 @@ public static partial class SpaceSizeParser
             return $"{megabytes / 1024} GB";
         }
         return megabytes >= 1024
-            ? $"{megabytes / 1024.0:0.##} GB ({megabytes} MB)"
-            : $"{megabytes} MB";
+            ? FormattableString.Invariant($"{megabytes / 1024.0:0.##} GB ({megabytes} MB)")
+            : FormattableString.Invariant($"{megabytes} MB");
     }
 }

@@ -29,6 +29,7 @@ public sealed class ConsoleRenderer(LocalizationService loc)
 
     public void RenderSectionHeader(string headerText)
     {
+        ArgumentNullException.ThrowIfNull(headerText);
         RenderMainHeader();
         WriteColored($"  {headerText}", ConsoleColor.Yellow);
         WriteColored($"  {new string('─', Math.Min(60, Math.Max(24, headerText.Length + 4)))}", ConsoleColor.DarkGray);
@@ -55,12 +56,12 @@ public sealed class ConsoleRenderer(LocalizationService loc)
         WriteColored($"← {loc.T("menu.back")}", ConsoleColor.DarkYellow);
     }
 
-    public void WriteInfo(string message) => WriteColored($"  {message}", ConsoleColor.Cyan);
-    public void WriteSuccess(string message) => WriteColored($"  ✓ {message}", ConsoleColor.Green);
-    public void WriteWarning(string message) => WriteColored($"  ! {message}", ConsoleColor.Yellow);
-    public void WriteError(string message) => WriteColored($"  ✗ {message}", ConsoleColor.Red);
+    public static void WriteInfo(string message) => WriteColored($"  {message}", ConsoleColor.Cyan);
+    public static void WriteSuccess(string message) => WriteColored($"  ✓ {message}", ConsoleColor.Green);
+    public static void WriteWarning(string message) => WriteColored($"  ! {message}", ConsoleColor.Yellow);
+    public static void WriteError(string message) => WriteColored($"  ✗ {message}", ConsoleColor.Red);
 
-    public string ReadPrompt(string promptText)
+    public static string ReadPrompt(string promptText)
     {
         Console.WriteLine();
         Console.Write("  ");
@@ -77,24 +78,24 @@ public sealed class ConsoleRenderer(LocalizationService loc)
         while (true)
         {
             var hint = allowBack ? $"{promptText} (0 = {loc.T("menu.back")})" : promptText;
-            var raw = ReadPrompt(hint).ToLowerInvariant();
+            var raw = ReadPrompt(hint).ToUpperInvariant();
 
             if (string.IsNullOrEmpty(raw))
             {
                 return defaultYes;
             }
 
-            if (allowBack && raw is "0" or "b" or "back" or "volver")
+            if (allowBack && raw is "0" or "B" or "BACK" or "VOLVER")
             {
                 return null;
             }
 
-            if (raw is "y" or "yes" or "s" or "si" or "sí")
+            if (raw is "Y" or "YES" or "S" or "SI" or "SÍ")
             {
                 return true;
             }
 
-            if (raw is "n" or "no")
+            if (raw is "N" or "NO")
             {
                 return false;
             }
@@ -113,8 +114,9 @@ public sealed class ConsoleRenderer(LocalizationService loc)
     /// <summary>
     /// Renders a live, colored progress bar that updates cleanly in-place on Windows & Linux.
     /// </summary>
-    public void RenderProgressBar(OperationProgress progress)
+    public static void RenderProgressBar(OperationProgress progress)
     {
+        ArgumentNullException.ThrowIfNull(progress);
         const int barWidth = 38;
         var pct = Math.Clamp(progress.Percentage, 0, 100);
         var filled = (int)Math.Round(pct / 100.0 * barWidth);
@@ -178,14 +180,20 @@ public sealed class ConsoleRenderer(LocalizationService loc)
 
     private static void TryClear()
     {
+        if (Console.IsOutputRedirected)
+        {
+            return;
+        }
+
         try
         {
-            if (!Console.IsOutputRedirected)
-            {
-                Console.Clear();
-            }
+            Console.Clear();
         }
-        catch
+        catch (IOException)
+        {
+            // Ignore when running inside redirected non-TTY shells
+        }
+        catch (PlatformNotSupportedException)
         {
             // Ignore when running inside redirected non-TTY shells
         }

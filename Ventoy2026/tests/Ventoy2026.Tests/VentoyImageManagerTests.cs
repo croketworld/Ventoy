@@ -76,7 +76,7 @@ public sealed class VentoyImageManagerTests : IDisposable
             _drive,
             isoPath,
             targetSubFolder: "ISO",
-            alias: "Ubuntu 24.04 LTS");
+            menuAlias: "Ubuntu 24.04 LTS");
 
         Assert.True(result.Success);
         Assert.True(File.Exists(Path.Combine(_usbMount, "ISO", "ubuntu-24.04.iso")));
@@ -160,7 +160,7 @@ public sealed class VentoyImageManagerTests : IDisposable
     {
         var isoPath = Path.Combine(_sourceDir, "debian.iso");
         await File.WriteAllBytesAsync(isoPath, new byte[1024]);
-        await _manager.AddImageAsync(_drive, isoPath, targetSubFolder: "ISO", alias: "Debian");
+        await _manager.AddImageAsync(_drive, isoPath, targetSubFolder: "ISO", menuAlias: "Debian");
 
         var cfg = await _manager.LoadBootMenuConfigAsync(_drive);
         cfg.DefaultImage = "/ISO/debian.iso";

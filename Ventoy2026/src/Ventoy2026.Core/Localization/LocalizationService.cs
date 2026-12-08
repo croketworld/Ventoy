@@ -57,9 +57,11 @@ public sealed class LocalizationService
 
         var dir = targetDirectory ?? TranslationLoader.GetDefaultTranslationsDirectory();
         Directory.CreateDirectory(dir);
-        var ext = Path.GetExtension(sourceFilePath).ToLowerInvariant();
-        if (ext is not (".json" or ".crkwtranslation"))
+        var ext = Path.GetExtension(sourceFilePath).ToUpperInvariant();
+        if (ext is not (".JSON" or ".CRKWTRANSLATION"))
             ext = ".crkwtranslation";
+        else
+            ext = ext == ".JSON" ? ".json" : ".crkwtranslation";
 
         var destPath = Path.Combine(dir, $"{pack.LocaleCode}{ext}");
         File.Copy(sourceFilePath, destPath, overwrite: true);
@@ -74,8 +76,8 @@ public sealed class LocalizationService
         if (!_packs.TryGetValue(localeCode, out var pack))
             throw new KeyNotFoundException($"Unknown locale '{localeCode}'.");
 
-        var ext = Path.GetExtension(outputPath).ToLowerInvariant();
-        var serialized = ext == ".json"
+        var ext = Path.GetExtension(outputPath).ToUpperInvariant();
+        var serialized = ext == ".JSON"
             ? TranslationLoader.SerializeToJson(pack)
             : TranslationLoader.SerializeToCrkwTranslation(pack);
 
@@ -115,20 +117,20 @@ public sealed class LocalizationService
             return true;
         }
 
-        var lower = norm.ToLowerInvariant();
-        if (lower is "es" or "es-es" or "spanish" or "español")
+        var upper = norm.ToUpperInvariant();
+        if (upper is "ES" or "ES-ES" or "SPANISH" or "ESPAÑOL")
         {
             SetLanguage(AppLanguage.Spanish);
             return true;
         }
-        if (lower is "en" or "en-us" or "en-gb" or "english" or "inglés")
+        if (upper is "EN" or "EN-US" or "EN-GB" or "ENGLISH" or "INGLÉS")
         {
             SetLanguage(AppLanguage.English);
             return true;
         }
 
         var prefixMatch = _packs.Values.FirstOrDefault(p =>
-            p.LocaleCode.StartsWith(lower, StringComparison.OrdinalIgnoreCase));
+            p.LocaleCode.StartsWith(upper, StringComparison.OrdinalIgnoreCase));
         if (prefixMatch is not null)
         {
             CurrentLocaleCode = prefixMatch.LocaleCode;
@@ -143,6 +145,7 @@ public sealed class LocalizationService
 
     public string T(string key, params object[] args)
     {
+        ArgumentNullException.ThrowIfNull(args);
         string? template = null;
 
         if (_packs.TryGetValue(CurrentLocaleCode, out var activePack))

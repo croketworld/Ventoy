@@ -78,10 +78,11 @@ public sealed class IsoCatalogAndLocalizationTests : IDisposable
         });
 
         // croket-it-repair-2026 SHA-256 equals SHA-256 of empty byte array (e3b0c442...)
-        using var http = new HttpClient(new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        using var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new ByteArrayContent([])
-        }));
+        });
+        using var http = new HttpClient(handler);
 
         var catalog = new IsoCatalogService(loc, imgMgr, http);
         var result = await catalog.DownloadAndInstallAsync(new CatalogDownloadRequest(
@@ -116,10 +117,11 @@ public sealed class IsoCatalogAndLocalizationTests : IDisposable
 
         var loc = new LocalizationService(AppLanguage.English);
         var imgMgr = new VentoyImageManager(loc);
-        using var http = new HttpClient(new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        using var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new ByteArrayContent(Encoding.UTF8.GetBytes("corrupted-iso-payload"))
-        }));
+        });
+        using var http = new HttpClient(handler);
 
         var catalog = new IsoCatalogService(loc, imgMgr, http);
         var result = await catalog.DownloadAndInstallAsync(new CatalogDownloadRequest(
@@ -129,7 +131,7 @@ public sealed class IsoCatalogAndLocalizationTests : IDisposable
             DryRun: false));
 
         Assert.False(result.Success);
-        Assert.Contains("SHA-256 mismatch", result.Message);
+        Assert.Contains("SHA-256 mismatch", result.Message, StringComparison.Ordinal);
     }
 
     [Fact]

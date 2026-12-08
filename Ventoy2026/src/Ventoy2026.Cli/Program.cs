@@ -11,7 +11,11 @@ try
 {
     Console.Title = "Ventoy 2026 by CroketWorld";
 }
-catch
+catch (IOException)
+{
+    // Safe fallback for non-interactive terminals
+}
+catch (PlatformNotSupportedException)
 {
     // Safe fallback for non-interactive terminals
 }

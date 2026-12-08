@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Drawing.Drawing2D;
 
 namespace Ventoy2026.WinForms.Theme;
@@ -103,6 +104,7 @@ public sealed class ColoredProgressBar : Control
         Height = 20;
     }
 
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public int Value
     {
         get => _value;
@@ -117,6 +119,7 @@ public sealed class ColoredProgressBar : Control
         }
     }
 
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool IsError
     {
         get => _isError;

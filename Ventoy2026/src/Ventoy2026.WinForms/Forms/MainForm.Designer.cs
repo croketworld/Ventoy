@@ -1,3 +1,4 @@
+#nullable enable
 using System.ComponentModel;
 using Ventoy2026.Core.Models;
 using Ventoy2026.WinForms.Theme;
@@ -100,9 +101,10 @@ public sealed partial class MainForm
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing && components is not null)
+        if (disposing)
         {
-            components.Dispose();
+            _customIcon?.Dispose();
+            components?.Dispose();
         }
         base.Dispose(disposing);
     }
@@ -653,9 +655,12 @@ public sealed partial class MainForm
         int splitterDistance)
     {
         ((ISupportInitialize)split).BeginInit();
+        split.Size = new Size(1180, 620);
         split.Dock = DockStyle.Fill;
         split.Orientation = orientation;
         split.FixedPanel = fixedPanel;
+        split.Panel1MinSize = 120;
+        split.Panel2MinSize = 80;
         split.SplitterDistance = splitterDistance;
         split.SplitterWidth = 5;
         split.BackColor = VentoyTheme.BorderSubtle;

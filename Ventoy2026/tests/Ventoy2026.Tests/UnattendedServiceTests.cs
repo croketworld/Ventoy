@@ -71,12 +71,12 @@ public sealed class UnattendedServiceTests : IDisposable
 
         var xml = _service.GenerateScriptContent(profile);
 
-        Assert.Contains("BypassTPMCheck", xml);
-        Assert.Contains("BypassSecureBootCheck", xml);
-        Assert.Contains("BypassRAMCheck", xml);
-        Assert.Contains("<ComputerName>KORA-PC</ComputerName>", xml);
-        Assert.Contains("<Key>XXXXX-YYYYY-ZZZZZ</Key>", xml);
-        Assert.Contains("P@ss&lt;1&gt;&amp;2", xml);
+        Assert.Contains("BypassTPMCheck", xml, StringComparison.Ordinal);
+        Assert.Contains("BypassSecureBootCheck", xml, StringComparison.Ordinal);
+        Assert.Contains("BypassRAMCheck", xml, StringComparison.Ordinal);
+        Assert.Contains("<ComputerName>KORA-PC</ComputerName>", xml, StringComparison.Ordinal);
+        Assert.Contains("<Key>XXXXX-YYYYY-ZZZZZ</Key>", xml, StringComparison.Ordinal);
+        Assert.Contains("P@ss&lt;1&gt;&amp;2", xml, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -91,8 +91,8 @@ public sealed class UnattendedServiceTests : IDisposable
 
         var xml = _service.GenerateScriptContent(profile);
 
-        Assert.DoesNotContain("BypassTPMCheck", xml);
-        Assert.Contains("<unattend", xml);
+        Assert.DoesNotContain("BypassTPMCheck", xml, StringComparison.Ordinal);
+        Assert.Contains("<unattend", xml, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -118,9 +118,9 @@ public sealed class UnattendedServiceTests : IDisposable
 
         var content = _service.GenerateScriptContent(profile);
 
-        Assert.Contains(expectedHeader, content);
-        Assert.Contains(expectedSshToken, content);
-        Assert.Contains("lab-node", content);
+        Assert.Contains(expectedHeader, content, StringComparison.Ordinal);
+        Assert.Contains(expectedSshToken, content, StringComparison.Ordinal);
+        Assert.Contains("lab-node", content, StringComparison.Ordinal);
     }
 
     [Fact]

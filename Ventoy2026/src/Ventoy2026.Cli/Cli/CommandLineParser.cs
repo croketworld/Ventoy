@@ -52,7 +52,7 @@ public sealed record ParsedCommand
     public string? TargetSubFolder { get; init; }
     public string? ImagePath { get; init; }
     public string? MenuAlias { get; init; }
-    public List<string> OrderedImages { get; init; } = [];
+    public IReadOnlyList<string> OrderedImages { get; init; } = [];
     public string? DefaultImage { get; init; }
     public int? MenuTimeoutSeconds { get; init; }
     public VentoyMenuMode? MenuMode { get; init; }
@@ -72,7 +72,7 @@ public sealed record ParsedCommand
     public bool AutoPartitionDisk { get; init; } = true;
 
     // Phase 5A: Official ISO Catalog
-    public List<string> CatalogIds { get; init; } = [];
+    public IReadOnlyList<string> CatalogIds { get; init; } = [];
     public IsoCategory? CatalogCategory { get; init; }
     public IsoInsertPosition CatalogInsertPosition { get; init; } = IsoInsertPosition.Bottom;
     public bool VerifySha256 { get; init; } = true;
@@ -89,6 +89,7 @@ public static class CommandLineParser
 {
     public static ParsedCommand Parse(string[] args)
     {
+        ArgumentNullException.ThrowIfNull(args);
         if (args.Length == 0)
         {
             return new ParsedCommand { Kind = CliCommandKind.Interactive };
@@ -142,46 +143,46 @@ public static class CommandLineParser
         var kind = CliCommandKind.Interactive;
         int startIndex = 0;
 
-        var first = args[0].Trim().ToLowerInvariant();
+        var first = args[0].Trim().ToUpperInvariant();
         switch (first)
         {
-            case "-h":
-            case "--help":
-            case "help":
+            case "-H":
+            case "--HELP":
+            case "HELP":
                 kind = CliCommandKind.Help;
                 startIndex = 1;
                 break;
-            case "-v":
-            case "--version":
-            case "version":
+            case "-V":
+            case "--VERSION":
+            case "VERSION":
                 kind = CliCommandKind.Version;
                 startIndex = 1;
                 break;
-            case "list":
+            case "LIST":
                 kind = CliCommandKind.List;
                 startIndex = 1;
                 break;
-            case "install":
+            case "INSTALL":
                 kind = CliCommandKind.Install;
                 startIndex = 1;
                 break;
-            case "update":
+            case "UPDATE":
                 kind = CliCommandKind.Update;
                 startIndex = 1;
                 break;
-            case "images":
-            case "image":
+            case "IMAGES":
+            case "IMAGE":
             {
                 if (args.Length < 2)
                 {
                     return Error("Missing subcommand for 'images'. Use: list, add, remove.", lang);
                 }
-                var sub = args[1].Trim().ToLowerInvariant();
+                var sub = args[1].Trim().ToUpperInvariant();
                 kind = sub switch
                 {
-                    "list" or "ls" => CliCommandKind.ImagesList,
-                    "add" or "copy" => CliCommandKind.ImagesAdd,
-                    "remove" or "rm" or "delete" => CliCommandKind.ImagesRemove,
+                    "LIST" or "LS" => CliCommandKind.ImagesList,
+                    "ADD" or "COPY" => CliCommandKind.ImagesAdd,
+                    "REMOVE" or "RM" or "DELETE" => CliCommandKind.ImagesRemove,
                     _ => CliCommandKind.Error
                 };
                 if (kind == CliCommandKind.Error)
@@ -191,18 +192,18 @@ public static class CommandLineParser
                 startIndex = 2;
                 break;
             }
-            case "menu":
+            case "MENU":
             {
                 if (args.Length < 2)
                 {
                     return Error("Missing subcommand for 'menu'. Use: show, order, alias.", lang);
                 }
-                var sub = args[1].Trim().ToLowerInvariant();
+                var sub = args[1].Trim().ToUpperInvariant();
                 kind = sub switch
                 {
-                    "show" or "get" or "view" => CliCommandKind.MenuShow,
-                    "order" or "set" or "sort" => CliCommandKind.MenuOrder,
-                    "alias" or "rename" => CliCommandKind.MenuAlias,
+                    "SHOW" or "GET" or "VIEW" => CliCommandKind.MenuShow,
+                    "ORDER" or "SET" or "SORT" => CliCommandKind.MenuOrder,
+                    "ALIAS" or "RENAME" => CliCommandKind.MenuAlias,
                     _ => CliCommandKind.Error
                 };
                 if (kind == CliCommandKind.Error)
@@ -212,20 +213,20 @@ public static class CommandLineParser
                 startIndex = 2;
                 break;
             }
-            case "unattended":
-            case "auto":
-            case "auto-install":
+            case "UNATTENDED":
+            case "AUTO":
+            case "AUTO-INSTALL":
             {
                 if (args.Length < 2)
                 {
                     return Error("Missing subcommand for 'unattended'. Use: list, create, remove.", lang);
                 }
-                var sub = args[1].Trim().ToLowerInvariant();
+                var sub = args[1].Trim().ToUpperInvariant();
                 kind = sub switch
                 {
-                    "list" or "ls" => CliCommandKind.UnattendedList,
-                    "create" or "add" or "set" => CliCommandKind.UnattendedCreate,
-                    "remove" or "rm" or "delete" => CliCommandKind.UnattendedRemove,
+                    "LIST" or "LS" => CliCommandKind.UnattendedList,
+                    "CREATE" or "ADD" or "SET" => CliCommandKind.UnattendedCreate,
+                    "REMOVE" or "RM" or "DELETE" => CliCommandKind.UnattendedRemove,
                     _ => CliCommandKind.Error
                 };
                 if (kind == CliCommandKind.Error)
@@ -235,48 +236,48 @@ public static class CommandLineParser
                 startIndex = 2;
                 break;
             }
-            case "catalog":
-            case "isos":
+            case "CATALOG":
+            case "ISOS":
             {
                 if (args.Length < 2) return Error("Missing subcommand for 'catalog'. Use: list, download.", lang);
-                var sub = args[1].Trim().ToLowerInvariant();
+                var sub = args[1].Trim().ToUpperInvariant();
                 kind = sub switch
                 {
-                    "list" or "ls" => CliCommandKind.CatalogList,
-                    "download" or "dl" or "install" => CliCommandKind.CatalogDownload,
+                    "LIST" or "LS" => CliCommandKind.CatalogList,
+                    "DOWNLOAD" or "DL" or "INSTALL" => CliCommandKind.CatalogDownload,
                     _ => CliCommandKind.Error
                 };
                 if (kind == CliCommandKind.Error) return Error($"Unknown 'catalog' subcommand '{args[1]}'. Use: list, download.", lang);
                 startIndex = 2;
                 break;
             }
-            case "lang":
-            case "translations":
+            case "LANG":
+            case "TRANSLATIONS":
             {
                 if (args.Length < 2) return Error("Missing subcommand for 'lang'. Use: list, import, export.", lang);
-                var sub = args[1].Trim().ToLowerInvariant();
+                var sub = args[1].Trim().ToUpperInvariant();
                 kind = sub switch
                 {
-                    "list" or "ls" => CliCommandKind.LangList,
-                    "import" or "add" => CliCommandKind.LangImport,
-                    "export" => CliCommandKind.LangExport,
+                    "LIST" or "LS" => CliCommandKind.LangList,
+                    "IMPORT" or "ADD" => CliCommandKind.LangImport,
+                    "EXPORT" => CliCommandKind.LangExport,
                     _ => CliCommandKind.Error
                 };
                 if (kind == CliCommandKind.Error) return Error($"Unknown 'lang' subcommand '{args[1]}'. Use: list, import, export.", lang);
                 startIndex = 2;
                 break;
             }
-            case "repair":
-            case "it-repair":
+            case "REPAIR":
+            case "IT-REPAIR":
             {
-                if (args.Length < 2 || args[1].Trim().ToLowerInvariant() is not ("install" or "add"))
+                if (args.Length < 2 || args[1].Trim().ToUpperInvariant() is not ("INSTALL" or "ADD"))
                     return Error("Use 'ventoy2026 repair install --drive <USB> [--include-support]'.", lang);
                 kind = CliCommandKind.RepairInstall;
                 startIndex = 2;
                 break;
             }
             default:
-                if (first.StartsWith('-'))
+                if (first.StartsWith('-', StringComparison.Ordinal))
                 {
                     kind = CliCommandKind.Interactive;
                     startIndex = 0;
@@ -293,64 +294,64 @@ public static class CommandLineParser
             var token = args[i].Trim();
             string? NextValue() => i + 1 < args.Length ? args[++i] : null;
 
-            switch (token.ToLowerInvariant())
+            switch (token.ToUpperInvariant())
             {
-                case "-h":
-                case "--help":
+                case "-H":
+                case "--HELP":
                     return new ParsedCommand { Kind = CliCommandKind.Help, LanguageOverride = lang };
 
-                case "-v":
-                case "--version":
+                case "-V":
+                case "--VERSION":
                     return new ParsedCommand { Kind = CliCommandKind.Version, LanguageOverride = lang };
 
-                case "--lang":
-                case "-l":
+                case "--LANG":
+                case "-L":
                     lang = NextValue();
                     break;
 
-                case "--drive":
-                case "-d":
+                case "--DRIVE":
+                case "-D":
                     drive = NextValue();
                     break;
 
-                case "--all":
-                case "-a":
+                case "--ALL":
+                case "-A":
                     updateAll = true;
                     break;
 
-                case "--installed-only":
+                case "--INSTALLED-ONLY":
                     installedOnly = true;
                     break;
 
-                case "--partition":
-                case "-p":
-                    var pVal = NextValue()?.ToLowerInvariant();
-                    if (pVal == "gpt") partition = PartitionStyle.Gpt;
-                    else if (pVal == "mbr") partition = PartitionStyle.Mbr;
+                case "--PARTITION":
+                case "-P":
+                    var pVal = NextValue()?.ToUpperInvariant();
+                    if (pVal == "GPT") partition = PartitionStyle.Gpt;
+                    else if (pVal == "MBR") partition = PartitionStyle.Mbr;
                     else return Error($"Invalid --partition value '{pVal}'. Use 'mbr' or 'gpt'.", lang);
                     break;
 
-                case "--fs":
-                case "-f":
-                    var fsVal = NextValue()?.ToLowerInvariant();
+                case "--FS":
+                case "-F":
+                    var fsVal = NextValue()?.ToUpperInvariant();
                     fs = fsVal switch
                     {
-                        "exfat" => FileSystemType.ExFat,
-                        "ntfs" => FileSystemType.Ntfs,
-                        "fat32" => FileSystemType.Fat32,
-                        "udf" => FileSystemType.Udf,
-                        "ext4" => FileSystemType.Ext4,
-                        "ext3" => FileSystemType.Ext3,
-                        "ext2" => FileSystemType.Ext2,
-                        "btrfs" => FileSystemType.Btrfs,
-                        "xfs" => FileSystemType.Xfs,
+                        "EXFAT" => FileSystemType.ExFat,
+                        "NTFS" => FileSystemType.Ntfs,
+                        "FAT32" => FileSystemType.Fat32,
+                        "UDF" => FileSystemType.Udf,
+                        "EXT4" => FileSystemType.Ext4,
+                        "EXT3" => FileSystemType.Ext3,
+                        "EXT2" => FileSystemType.Ext2,
+                        "BTRFS" => FileSystemType.Btrfs,
+                        "XFS" => FileSystemType.Xfs,
                         _ => (FileSystemType)(-1)
                     };
                     if ((int)fs == -1) return Error($"Invalid --fs value '{fsVal}'.", lang);
                     break;
 
-                case "--cluster":
-                case "-c":
+                case "--CLUSTER":
+                case "-C":
                     var cVal = NextValue();
                     if (!ClusterSizeOption.TryParse(cVal, out cluster))
                     {
@@ -358,8 +359,8 @@ public static class CommandLineParser
                     }
                     break;
 
-                case "--reserve":
-                case "-r":
+                case "--RESERVE":
+                case "-R":
                     var rVal = NextValue();
                     if (!SpaceSizeParser.TryParseToMegabytes(rVal, out reservedMb))
                     {
@@ -367,41 +368,41 @@ public static class CommandLineParser
                     }
                     break;
 
-                case "--align4k":
-                    var aVal = NextValue()?.ToLowerInvariant();
-                    if (aVal is "true" or "1" or "y" or "yes" or "s" or "si") align4k = true;
-                    else if (aVal is "false" or "0" or "n" or "no") align4k = false;
+                case "--ALIGN4K":
+                    var aVal = NextValue()?.ToUpperInvariant();
+                    if (aVal is "TRUE" or "1" or "Y" or "YES" or "S" or "SI") align4k = true;
+                    else if (aVal is "FALSE" or "0" or "N" or "NO") align4k = false;
                     else return Error($"Invalid --align4k value '{aVal}'. Use 'true' or 'false'.", lang);
                     break;
 
-                case "--no-secure-boot":
+                case "--NO-SECURE-BOOT":
                     secureBoot = false;
                     break;
 
-                case "--label":
+                case "--LABEL":
                     label = NextValue() ?? "Ventoy";
                     break;
 
-                case "--file":
-                case "--source":
+                case "--FILE":
+                case "--SOURCE":
                     sourceFile = NextValue();
                     break;
 
-                case "--folder":
-                case "--dest":
+                case "--FOLDER":
+                case "--DEST":
                     targetFolder = NextValue();
                     break;
 
-                case "--image":
+                case "--IMAGE":
                     imagePath = NextValue();
                     break;
 
-                case "--alias":
+                case "--ALIAS":
                     menuAlias = NextValue();
                     break;
 
-                case "--images":
-                case "--order":
+                case "--IMAGES":
+                case "--ORDER":
                 {
                     var rawList = NextValue();
                     if (!string.IsNullOrWhiteSpace(rawList))
@@ -414,12 +415,12 @@ public static class CommandLineParser
                     break;
                 }
 
-                case "--default":
-                case "--default-image":
+                case "--DEFAULT":
+                case "--DEFAULT-IMAGE":
                     defaultImage = NextValue();
                     break;
 
-                case "--timeout":
+                case "--TIMEOUT":
                 {
                     var tVal = NextValue();
                     if (!int.TryParse(tVal, out var sec) || sec < 0)
@@ -430,16 +431,16 @@ public static class CommandLineParser
                     break;
                 }
 
-                case "--mode":
+                case "--MODE":
                 {
-                    var mVal = NextValue()?.ToLowerInvariant();
-                    if (mVal is "list" or "listview" or "0") menuMode = VentoyMenuMode.ListView;
-                    else if (mVal is "tree" or "treeview" or "1") menuMode = VentoyMenuMode.TreeView;
+                    var mVal = NextValue()?.ToUpperInvariant();
+                    if (mVal is "LIST" or "LISTVIEW" or "0") menuMode = VentoyMenuMode.ListView;
+                    else if (mVal is "TREE" or "TREEVIEW" or "1") menuMode = VentoyMenuMode.TreeView;
                     else return Error($"Invalid --mode value '{mVal}'. Use 'list' or 'tree'.", lang);
                     break;
                 }
 
-                case "--os":
+                case "--OS":
                 {
                     var osVal = NextValue();
                     if (!UnattendedProfile.TryParseOsFamily(osVal, out unattendedOs))
@@ -449,65 +450,65 @@ public static class CommandLineParser
                     break;
                 }
 
-                case "--hostname":
-                case "--computer":
+                case "--HOSTNAME":
+                case "--COMPUTER":
                     computerName = NextValue() ?? "CROKET-PC";
                     break;
 
-                case "--user":
-                case "--username":
+                case "--USER":
+                case "--USERNAME":
                     username = NextValue() ?? "croket";
                     break;
 
-                case "--password":
-                case "--pass":
+                case "--PASSWORD":
+                case "--PASS":
                     password = NextValue() ?? "ChangeMe2026!";
                     break;
 
-                case "--locale":
+                case "--LOCALE":
                     locale = NextValue() ?? "es-ES";
                     break;
 
-                case "--keyboard":
-                case "--kb":
+                case "--KEYBOARD":
+                case "--KB":
                     keyboardLayout = NextValue() ?? "es";
                     break;
 
-                case "--tz":
-                case "--timezone":
+                case "--TZ":
+                case "--TIMEZONE":
                     timeZone = NextValue() ?? "Romance Standard Time";
                     break;
 
-                case "--product-key":
-                case "--key":
+                case "--PRODUCT-KEY":
+                case "--KEY":
                     productKey = NextValue();
                     break;
 
-                case "--bypass-win11":
+                case "--BYPASS-WIN11":
                     bypassWin11 = true;
                     break;
 
-                case "--no-bypass-win11":
+                case "--NO-BYPASS-WIN11":
                     bypassWin11 = false;
                     break;
 
-                case "--ssh":
+                case "--SSH":
                     enableSsh = true;
                     break;
 
-                case "--no-ssh":
+                case "--NO-SSH":
                     enableSsh = false;
                     break;
 
-                case "--no-skip-oobe":
+                case "--NO-SKIP-OOBE":
                     skipOobe = false;
                     break;
 
-                case "--no-auto-partition":
+                case "--NO-AUTO-PARTITION":
                     autoPartition = false;
                     break;
 
-                case "--ids":
+                case "--IDS":
                 {
                     var rawIds = NextValue();
                     if (!string.IsNullOrWhiteSpace(rawIds))
@@ -518,57 +519,57 @@ public static class CommandLineParser
                     break;
                 }
 
-                case "--category":
+                case "--CATEGORY":
                 {
-                    var cat = NextValue()?.ToLowerInvariant();
+                    var cat = NextValue()?.ToUpperInvariant();
                     catalogCategory = cat switch
                     {
-                        "windows" or "win" => IsoCategory.Windows,
-                        "linux" or "desktop" or "linuxdesktop" => IsoCategory.LinuxDesktop,
-                        "server" or "linuxserver" => IsoCategory.LinuxServer,
-                        "rescue" or "it" or "rescueit" => IsoCategory.RescueIT,
-                        "croket" or "croketworld" => IsoCategory.CroketWorld,
+                        "WINDOWS" or "WIN" => IsoCategory.Windows,
+                        "LINUX" or "DESKTOP" or "LINUXDESKTOP" => IsoCategory.LinuxDesktop,
+                        "SERVER" or "LINUXSERVER" => IsoCategory.LinuxServer,
+                        "RESCUE" or "IT" or "RESCUEIT" => IsoCategory.RescueIT,
+                        "CROKET" or "CROKETWORLD" => IsoCategory.CroketWorld,
                         _ => null
                     };
                     break;
                 }
 
-                case "--position":
-                case "--pos":
+                case "--POSITION":
+                case "--POS":
                 {
-                    var pos = NextValue()?.ToLowerInvariant();
-                    catalogPos = pos is "top" or "first" or "1" ? IsoInsertPosition.Top : IsoInsertPosition.Bottom;
+                    var pos = NextValue()?.ToUpperInvariant();
+                    catalogPos = pos is "TOP" or "FIRST" or "1" ? IsoInsertPosition.Top : IsoInsertPosition.Bottom;
                     break;
                 }
 
-                case "--no-sha256":
+                case "--NO-SHA256":
                     verifySha256 = false;
                     break;
 
-                case "--code":
+                case "--CODE":
                     translationCode = NextValue();
                     break;
 
-                case "--out":
-                case "--output":
+                case "--OUT":
+                case "--OUTPUT":
                     outputPath = NextValue();
                     break;
 
-                case "--include-support":
+                case "--INCLUDE-SUPPORT":
                     includeSupportIso = true;
                     break;
 
-                case "--yes":
-                case "-y":
+                case "--YES":
+                case "-Y":
                     autoConfirm = true;
                     break;
 
-                case "--dry-run":
+                case "--DRY-RUN":
                     dryRun = true;
                     break;
 
-                case "--json":
-                case "--json-progress":
+                case "--JSON":
+                case "--JSON-PROGRESS":
                     jsonOutput = true;
                     break;
 

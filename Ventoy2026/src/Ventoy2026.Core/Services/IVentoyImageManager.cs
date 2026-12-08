@@ -16,7 +16,7 @@ public interface IVentoyImageManager
         UsbDriveInfo drive,
         string sourceFilePath,
         string? targetSubFolder = null,
-        string? alias = null,
+        string? menuAlias = null,
         bool dryRun = false,
         IProgress<OperationProgress>? progress = null,
         CancellationToken cancellationToken = default);

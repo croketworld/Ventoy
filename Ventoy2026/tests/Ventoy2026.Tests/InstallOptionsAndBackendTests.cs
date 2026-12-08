@@ -107,10 +107,10 @@ public sealed class InstallOptionsAndBackendTests
 
         var label = installed.GetDisplayLabel("instalado");
 
-        Assert.Contains("E:", label);
-        Assert.Contains("SanDisk Extreme PRO [Ventoy]", label);
-        Assert.Contains("64 GB", label);
-        Assert.Contains("(instalado v1.0.99)", label);
+        Assert.Contains("E:", label, StringComparison.Ordinal);
+        Assert.Contains("SanDisk Extreme PRO [Ventoy]", label, StringComparison.Ordinal);
+        Assert.Contains("64 GB", label, StringComparison.Ordinal);
+        Assert.Contains("(instalado v1.0.99)", label, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -128,13 +128,13 @@ public sealed class InstallOptionsAndBackendTests
         var label = clean.GetDisplayLabel("installed");
 
         Assert.DoesNotContain("installed", label, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("/dev/sdb - Kingston DataTraveler (32 GB)", label);
+        Assert.Contains("/dev/sdb - Kingston DataTraveler (32 GB)", label, StringComparison.Ordinal);
     }
 
     [Fact]
     public void ExistingVentoyBackend_BuildWindowsInstallArgs_MapsAllOptions()
     {
-        ClusterSizeOption.TryParse("64kb", out var cluster64);
+        Assert.True(ClusterSizeOption.TryParse("64kb", out var cluster64));
         var drive = new UsbDriveInfo
         {
             DevicePath = @"\\.\PhysicalDrive3",

@@ -1,3 +1,4 @@
+#nullable enable
 using System.ComponentModel;
 using Ventoy2026.WinForms.Theme;
 

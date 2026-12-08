@@ -19,15 +19,19 @@ public sealed class UnattendedService(LocalizationService localization) : IUnatt
         WriteIndented = true
     };
 
-    public string GenerateScriptContent(UnattendedProfile profile) => profile.OsFamily switch
+    public string GenerateScriptContent(UnattendedProfile profile)
     {
-        UnattendedOsFamily.Windows11 => BuildWindowsAutounattendXml(profile, isWin11: true),
-        UnattendedOsFamily.Windows10 => BuildWindowsAutounattendXml(profile, isWin11: false),
-        UnattendedOsFamily.UbuntuAutoinstall => BuildUbuntuAutoinstallYaml(profile),
-        UnattendedOsFamily.DebianPreseed => BuildDebianPreseed(profile),
-        UnattendedOsFamily.FedoraKickstart => BuildFedoraKickstart(profile),
-        _ => BuildWindowsAutounattendXml(profile, isWin11: true)
-    };
+        ArgumentNullException.ThrowIfNull(profile);
+        return profile.OsFamily switch
+        {
+            UnattendedOsFamily.Windows11 => BuildWindowsAutounattendXml(profile, isWin11: true),
+            UnattendedOsFamily.Windows10 => BuildWindowsAutounattendXml(profile, isWin11: false),
+            UnattendedOsFamily.UbuntuAutoinstall => BuildUbuntuAutoinstallYaml(profile),
+            UnattendedOsFamily.DebianPreseed => BuildDebianPreseed(profile),
+            UnattendedOsFamily.FedoraKickstart => BuildFedoraKickstart(profile),
+            _ => BuildWindowsAutounattendXml(profile, isWin11: true)
+        };
+    }
 
     public async Task<IReadOnlyList<UnattendedAssignment>> ListAssignmentsAsync(
         UsbDriveInfo drive,
@@ -39,55 +43,56 @@ public sealed class UnattendedService(LocalizationService localization) : IUnatt
             return [];
         }
 
-        try
-        {
-            var raw = await File.ReadAllTextAsync(jsonPath, cancellationToken);
-            var root = JsonNode.Parse(raw)?.AsObject();
-            if (root?["auto_install"] is not JsonArray array)
-            {
-                return [];
-            }
+        string raw;
+        try { raw = await File.ReadAllTextAsync(jsonPath, cancellationToken); }
+        catch (IOException) { return []; }
+        catch (UnauthorizedAccessException) { return []; }
 
-            var list = new List<UnattendedAssignment>();
-            foreach (var item in array)
-            {
-                if (item is not JsonObject obj) continue;
-                var img = obj["image"]?.GetValue<string>();
-                if (string.IsNullOrWhiteSpace(img)) continue;
+        JsonNode? parsed;
+        try { parsed = JsonNode.Parse(raw); }
+        catch (JsonException) { return []; }
 
-                var templates = new List<string>();
-                var tplNode = obj["template"];
-                if (tplNode is JsonArray tplArr)
-                {
-                    foreach (var t in tplArr)
-                    {
-                        var val = t?.GetValue<string>();
-                        if (!string.IsNullOrWhiteSpace(val)) templates.Add(VentoyImageFormats.NormalizeVentoyPath(val));
-                    }
-                }
-                else if (tplNode is JsonValue tplVal && tplVal.TryGetValue<string>(out var singleTpl) && !string.IsNullOrWhiteSpace(singleTpl))
-                {
-                    templates.Add(VentoyImageFormats.NormalizeVentoyPath(singleTpl));
-                }
-
-                var autoSel = obj["autosel"]?.GetValue<int?>() ?? 1;
-                var timeout = obj["timeout"]?.GetValue<int?>() ?? 10;
-
-                list.Add(new UnattendedAssignment
-                {
-                    Image = VentoyImageFormats.NormalizeVentoyPath(img),
-                    Templates = templates,
-                    AutoSel = autoSel,
-                    Timeout = timeout
-                });
-            }
-
-            return list;
-        }
-        catch
+        var root = parsed?.AsObject();
+        if (root?["auto_install"] is not JsonArray array)
         {
             return [];
         }
+
+        var list = new List<UnattendedAssignment>();
+        foreach (var item in array)
+        {
+            if (item is not JsonObject obj) continue;
+            var img = obj["image"]?.GetValue<string>();
+            if (string.IsNullOrWhiteSpace(img)) continue;
+
+            var templates = new List<string>();
+            var tplNode = obj["template"];
+            if (tplNode is JsonArray tplArr)
+            {
+                foreach (var t in tplArr)
+                {
+                    var val = t?.GetValue<string>();
+                    if (!string.IsNullOrWhiteSpace(val)) templates.Add(VentoyImageFormats.NormalizeVentoyPath(val));
+                }
+            }
+            else if (tplNode is JsonValue tplVal && tplVal.TryGetValue<string>(out var singleTpl) && !string.IsNullOrWhiteSpace(singleTpl))
+            {
+                templates.Add(VentoyImageFormats.NormalizeVentoyPath(singleTpl));
+            }
+
+            var autoSel = obj["autosel"]?.GetValue<int?>() ?? 1;
+            var timeout = obj["timeout"]?.GetValue<int?>() ?? 10;
+
+            list.Add(new UnattendedAssignment
+            {
+                Image = VentoyImageFormats.NormalizeVentoyPath(img),
+                Templates = templates,
+                AutoSel = autoSel,
+                Timeout = timeout
+            });
+        }
+
+        return list;
     }
 
     public async Task<OperationResult> CreateAndAssignAsync(
@@ -96,6 +101,8 @@ public sealed class UnattendedService(LocalizationService localization) : IUnatt
         bool dryRun = false,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(drive);
+        ArgumentNullException.ThrowIfNull(profile);
         var normImage = VentoyImageFormats.NormalizeVentoyPath(profile.TargetImagePath);
         var scriptFileName = profile.GetDefaultScriptFileName();
         var scriptRelativePath = VentoyImageFormats.NormalizeVentoyPath($"/ventoy/scripts/{scriptFileName}");
@@ -140,21 +147,20 @@ public sealed class UnattendedService(LocalizationService localization) : IUnatt
         await File.WriteAllTextAsync(scriptDiskPath, scriptContent, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), cancellationToken);
 
         var jsonPath = Path.Combine(mountRoot, "ventoy", "ventoy.json");
-        JsonObject root;
+        JsonObject root = new();
         if (File.Exists(jsonPath))
         {
-            try
+            string? existingJson = null;
+            try { existingJson = await File.ReadAllTextAsync(jsonPath, cancellationToken); }
+            catch (IOException) { existingJson = null; }
+
+            if (existingJson is not null)
             {
-                root = JsonNode.Parse(await File.ReadAllTextAsync(jsonPath, cancellationToken))?.AsObject() ?? new JsonObject();
+                JsonNode? parsed = null;
+                try { parsed = JsonNode.Parse(existingJson); }
+                catch (JsonException) { parsed = null; }
+                root = parsed?.AsObject() ?? new JsonObject();
             }
-            catch
-            {
-                root = new JsonObject();
-            }
-        }
-        else
-        {
-            root = new JsonObject();
         }
 
         var autoInstallArr = root["auto_install"] as JsonArray ?? new JsonArray();
@@ -198,6 +204,7 @@ public sealed class UnattendedService(LocalizationService localization) : IUnatt
         bool dryRun = false,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(drive);
         var normImage = VentoyImageFormats.NormalizeVentoyPath(relativeImagePath);
         if (dryRun)
         {

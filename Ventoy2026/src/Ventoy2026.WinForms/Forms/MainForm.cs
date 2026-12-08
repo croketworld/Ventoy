@@ -14,6 +14,7 @@ public sealed partial class MainForm : Form
     private readonly VentoyCliClient _cli;
     private readonly LocalizationService _loc;
     private List<UsbDriveInfo> _allDrives = [];
+    private Icon? _customIcon;
     private bool _isBusy;
 
     public MainForm(VentoyCliClient cli, LocalizationService localization)
@@ -91,10 +92,11 @@ public sealed partial class MainForm : Form
             return;
         }
 
-        var loaded = TryLoadIcon(iconPath);
-        if (loaded is not null)
+        _customIcon?.Dispose();
+        _customIcon = TryLoadIcon(iconPath);
+        if (_customIcon is not null)
         {
-            Icon = loaded;
+            Icon = _customIcon;
         }
     }
 
@@ -105,10 +107,10 @@ public sealed partial class MainForm : Form
         catch (ArgumentException) { return null; }
     }
 
-    private IReadOnlyList<UsbDriveInfo> GetInstalledDrives() =>
+    private List<UsbDriveInfo> GetInstalledDrives() =>
         _allDrives.Where(d => d.IsVentoyInstalled).ToList();
 
-    private IProgress<OperationProgress> CreateUiProgress() =>
+    private Progress<OperationProgress> CreateUiProgress() =>
         new Progress<OperationProgress>(p =>
         {
             _progressBar.IsError = p.IsError;

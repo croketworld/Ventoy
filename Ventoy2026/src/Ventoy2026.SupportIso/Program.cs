@@ -1,8 +1,10 @@
-using System.Net.Http.Json;
+using System.Globalization;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Ventoy2026.SupportIso;
 
@@ -146,40 +148,68 @@ internal static class Program
 
     private static async Task<string?> TrySubmitReportAsync(string endpoint, SupportReportPayload payload)
     {
-        try
+        if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri))
+            return null;
+
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Ventoy2026-SupportIso/8.0 (+https://croket.tech)");
+        var body = JsonSerializer.Serialize(payload, SupportIsoJsonContext.Default.SupportReportPayload);
+        using var content = new StringContent(body, Encoding.UTF8, "application/json");
+
+        HttpResponseMessage? res = null;
+        try { res = await http.PostAsync(uri, content); }
+        catch (HttpRequestException) { return null; }
+        catch (TaskCanceledException) { return null; }
+
+        using (res)
         {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("Ventoy2026-SupportIso/8.0 (+https://croket.tech)");
-            using var res = await http.PostAsJsonAsync(endpoint, payload);
             if (!res.IsSuccessStatusCode)
                 return null;
 
-            using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
-            if (doc.RootElement.TryGetProperty("ticketId", out var idEl) && idEl.ValueKind == JsonValueKind.String)
-                return idEl.GetString();
+            string raw;
+            try { raw = await res.Content.ReadAsStringAsync(); }
+            catch (IOException) { return null; }
 
-            return $"CRKW-{DateTime.UtcNow:yyyyMMdd}-{Random.Shared.Next(1000, 9999)}";
-        }
-        catch
-        {
-            return null;
+            JsonDocument? doc = null;
+            try { doc = JsonDocument.Parse(raw); }
+            catch (JsonException) { doc = null; }
+
+            using (doc)
+            {
+                if (doc is not null &&
+                    doc.RootElement.TryGetProperty("ticketId", out var idEl) &&
+                    idEl.ValueKind == JsonValueKind.String)
+                {
+                    return idEl.GetString();
+                }
+            }
+
+            return $"CRKW-{DateTime.UtcNow:yyyyMMdd}-{RandomNumberGenerator.GetInt32(1000, 9999)}";
         }
     }
 
     private static void EmitOfflineBundle(SupportReportPayload payload)
     {
-        var offlineCode = $"OFF-{DateTime.UtcNow:yyyyMMdd}-{Random.Shared.Next(1000, 9999)}";
-        var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
+        var offlineCode = $"OFF-{DateTime.UtcNow:yyyyMMdd}-{RandomNumberGenerator.GetInt32(1000, 9999)}";
+        var json = JsonSerializer.Serialize(payload, SupportIsoJsonContext.Default.SupportReportPayload);
+        var dumpPath = $"/tmp/croket-support-{offlineCode}.json";
+        var written = false;
         try
         {
-            var dumpPath = $"/tmp/croket-support-{offlineCode}.json";
             File.WriteAllText(dumpPath, json);
+            written = true;
+        }
+        catch (IOException) { written = false; }
+        catch (UnauthorizedAccessException) { written = false; }
+
+        if (written)
+        {
             Console.ForegroundColor = ConsoleColor.Yellow;
             Console.WriteLine($"  [OFFLINE] Sin conexión a support.croket.tech. Código de diagnóstico: {offlineCode}");
             Console.WriteLine($"  Reporte guardado en {dumpPath} — súbelo en https://support.croket.tech");
             Console.ResetColor();
         }
-        catch
+        else
         {
             Console.WriteLine($"  [OFFLINE] Código: {offlineCode} — https://support.croket.tech");
         }
@@ -200,35 +230,30 @@ internal static class Program
 
     private static string? ReadFirstLine(string path)
     {
-        try
-        {
-            return File.Exists(path) ? File.ReadLines(path).FirstOrDefault()?.Trim() : null;
-        }
-        catch
-        {
-            return null;
-        }
+        if (!File.Exists(path)) return null;
+        string? first = null;
+        try { first = File.ReadLines(path).FirstOrDefault()?.Trim(); }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+        return first;
     }
 
     private static long ReadTotalMemoryMb()
     {
-        try
-        {
-            if (!File.Exists("/proc/meminfo")) return 0;
-            var line = File.ReadLines("/proc/meminfo").FirstOrDefault(l => l.StartsWith("MemTotal:", StringComparison.Ordinal));
-            if (line is null) return 0;
-            var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            return parts.Length >= 2 && long.TryParse(parts[1], out var kb) ? kb / 1024 : 0;
-        }
-        catch
-        {
-            return 0;
-        }
+        if (!File.Exists("/proc/meminfo")) return 0;
+        string? line = null;
+        try { line = File.ReadLines("/proc/meminfo").FirstOrDefault(l => l.StartsWith("MemTotal:", StringComparison.Ordinal)); }
+        catch (IOException) { return 0; }
+        catch (UnauthorizedAccessException) { return 0; }
+
+        if (line is null) return 0;
+        var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 2 && long.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var kb) ? kb / 1024 : 0;
     }
 
-    private sealed record EthernetStatus(bool HasIpv4, string InterfaceName, string IpAddress);
+    internal sealed record EthernetStatus(bool HasIpv4, string InterfaceName, string IpAddress);
 
-    private sealed record HardwareDiagnostics(
+    internal sealed record HardwareDiagnostics(
         string VentoyVersion,
         string FirmwareMode,
         string BoardVendor,
@@ -237,7 +262,7 @@ internal static class Program
         string EthernetInterface,
         string IpAddress);
 
-    private sealed record SupportReportPayload(
+    internal sealed record SupportReportPayload(
         string VentoyVersion,
         string Category,
         string Description,
@@ -245,3 +270,7 @@ internal static class Program
         HardwareDiagnostics Diagnostics,
         DateTime TimestampUtc);
 }
+
+[JsonSourceGenerationOptions(WriteIndented = true)]
+[JsonSerializable(typeof(Program.SupportReportPayload))]
+internal sealed partial class SupportIsoJsonContext : JsonSerializerContext;

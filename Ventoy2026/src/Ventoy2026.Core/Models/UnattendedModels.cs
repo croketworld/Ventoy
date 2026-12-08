@@ -59,29 +59,29 @@ public sealed record UnattendedProfile
         family = UnattendedOsFamily.Windows11;
         if (string.IsNullOrWhiteSpace(raw)) return false;
 
-        switch (raw.Trim().ToLowerInvariant())
+        switch (raw.Trim().ToUpperInvariant())
         {
-            case "win11":
-            case "windows11":
+            case "WIN11":
+            case "WINDOWS11":
                 family = UnattendedOsFamily.Windows11;
                 return true;
-            case "win10":
-            case "windows10":
+            case "WIN10":
+            case "WINDOWS10":
                 family = UnattendedOsFamily.Windows10;
                 return true;
-            case "ubuntu":
-            case "ubuntu-autoinstall":
-            case "cloud-init":
+            case "UBUNTU":
+            case "UBUNTU-AUTOINSTALL":
+            case "CLOUD-INIT":
                 family = UnattendedOsFamily.UbuntuAutoinstall;
                 return true;
-            case "debian":
-            case "preseed":
+            case "DEBIAN":
+            case "PRESEED":
                 family = UnattendedOsFamily.DebianPreseed;
                 return true;
-            case "fedora":
-            case "rhel":
-            case "rocky":
-            case "kickstart":
+            case "FEDORA":
+            case "RHEL":
+            case "ROCKY":
+            case "KICKSTART":
                 family = UnattendedOsFamily.FedoraKickstart;
                 return true;
             default:
@@ -96,7 +96,7 @@ public sealed record UnattendedProfile
 public sealed record UnattendedAssignment
 {
     public required string Image { get; init; }
-    public List<string> Templates { get; init; } = [];
+    public IReadOnlyList<string> Templates { get; init; } = [];
     public int AutoSel { get; init; } = 1;
     public int Timeout { get; init; } = 10;
 }

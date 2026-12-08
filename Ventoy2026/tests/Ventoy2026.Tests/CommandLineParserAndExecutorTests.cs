@@ -148,6 +148,7 @@ public sealed class CommandLineParserAndExecutorTests
     [InlineData("unattended create --os dos")]
     public void Parse_InvalidArguments_ReturnsErrorCommand(string rawArgs)
     {
+        ArgumentNullException.ThrowIfNull(rawArgs);
         var cmd = CommandLineParser.Parse(rawArgs.Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
         Assert.Equal(CliCommandKind.Error, cmd.Kind);
@@ -248,7 +249,7 @@ public sealed class CommandLineParserAndExecutorTests
             CancellationToken cancellationToken = default)
         {
             Installs.Add(options);
-            progress?.Report(new OperationProgress(100, "Completed", IsCompleted: true));
+            progress?.Report(new OperationProgress(100, "Completed", isCompleted: true));
             return Task.FromResult(OperationResult.Ok($"Installed on {options.TargetDrive.DriveLetterOrMount}"));
         }
 
@@ -259,7 +260,7 @@ public sealed class CommandLineParserAndExecutorTests
             CancellationToken cancellationToken = default)
         {
             Updates.Add(drive);
-            progress?.Report(new OperationProgress(100, "Completed", IsCompleted: true));
+            progress?.Report(new OperationProgress(100, "Completed", isCompleted: true));
             return Task.FromResult(OperationResult.Ok($"Updated {drive.DriveLetterOrMount}"));
         }
     }

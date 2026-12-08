@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Ventoy2026.Core.Models;
 
 public enum IsoCategory
@@ -16,6 +18,8 @@ public enum IsoInsertPosition
     CustomIndex
 }
 
+[SuppressMessage("Design", "CA1054:URI-like parameters should not be strings", Justification = "Catalog DTO stores string URLs; validated via Uri before HTTP download.")]
+[SuppressMessage("Design", "CA1056:URI-like properties should not be strings", Justification = "Catalog DTO stores string URLs; validated via Uri before HTTP download.")]
 public sealed record OfficialIsoEntry(
     string Id,
     string Name,

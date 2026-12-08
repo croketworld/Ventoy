@@ -13,12 +13,13 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
 {
     public async Task<int> ExecuteAsync(ParsedCommand cmd, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(cmd);
         var loc = orchestrator.Localization;
 
         switch (cmd.Kind)
         {
             case CliCommandKind.Error:
-                ui.WriteError(cmd.ErrorMessage ?? loc.T("menu.invalid"));
+                ConsoleRenderer.WriteError(cmd.ErrorMessage ?? loc.T("menu.invalid"));
                 return 1;
 
             case CliCommandKind.Version:
@@ -105,7 +106,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
 
         if (drives.Count == 0)
         {
-            ui.WriteWarning(cmd.InstalledOnly ? loc.T("drive.none_installed") : loc.T("drive.none_found"));
+            ConsoleRenderer.WriteWarning(cmd.InstalledOnly ? loc.T("drive.none_installed") : loc.T("drive.none_found"));
             return 0;
         }
 
@@ -122,7 +123,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         var loc = orchestrator.Localization;
         if (string.IsNullOrWhiteSpace(cmd.DriveTarget))
         {
-            ui.WriteError(loc.T("cli.error.missing_drive"));
+            ConsoleRenderer.WriteError(loc.T("cli.error.missing_drive"));
             return 1;
         }
 
@@ -130,7 +131,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         var drive = FindDrive(drives, cmd.DriveTarget);
         if (drive is null)
         {
-            ui.WriteError(loc.T("cli.error.drive_not_found", cmd.DriveTarget));
+            ConsoleRenderer.WriteError(loc.T("cli.error.drive_not_found", cmd.DriveTarget));
             return 2;
         }
 
@@ -152,20 +153,20 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
             var c1 = ui.ReadYesNoOrBack(loc.T("install.confirm1", drive.DriveLetterOrMount), defaultYes: false, allowBack: false);
             if (c1 != true)
             {
-                ui.WriteWarning(loc.T("install.cancelled"));
+                ConsoleRenderer.WriteWarning(loc.T("install.cancelled"));
                 return 0;
             }
             var c2 = ui.ReadYesNoOrBack(loc.T("install.confirm2", drive.DriveLetterOrMount), defaultYes: false, allowBack: false);
             if (c2 != true)
             {
-                ui.WriteWarning(loc.T("install.cancelled"));
+                ConsoleRenderer.WriteWarning(loc.T("install.cancelled"));
                 return 0;
             }
         }
 
         if (!cmd.JsonOutput)
         {
-            ui.WriteInfo(loc.T("install.running", drive.DriveLetterOrMount));
+            ConsoleRenderer.WriteInfo(loc.T("install.running", drive.DriveLetterOrMount));
             Console.WriteLine();
         }
 
@@ -179,12 +180,12 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         else if (result.Success)
         {
             Console.WriteLine();
-            ui.WriteSuccess(result.Message);
+            ConsoleRenderer.WriteSuccess(result.Message);
         }
         else
         {
             Console.WriteLine();
-            ui.WriteError(loc.T("install.failed", drive.DriveLetterOrMount, result.Message));
+            ConsoleRenderer.WriteError(loc.T("install.failed", drive.DriveLetterOrMount, result.Message));
         }
 
         return result.Success ? 0 : (result.ExitCode == 0 ? 1 : result.ExitCode);
@@ -199,7 +200,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         {
             if (installed.Count == 0)
             {
-                ui.WriteWarning(loc.T("drive.none_installed"));
+                ConsoleRenderer.WriteWarning(loc.T("drive.none_installed"));
                 return 0;
             }
 
@@ -209,7 +210,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
                 var d = installed[i];
                 if (!cmd.JsonOutput)
                 {
-                    ui.WriteInfo(loc.T("update.running_all", installed.Count, i + 1, installed.Count, d.DriveLetterOrMount));
+                    ConsoleRenderer.WriteInfo(loc.T("update.running_all", installed.Count, i + 1, installed.Count, d.DriveLetterOrMount));
                 }
 
                 var res = await orchestrator.UpdateAsync(d, cmd.DryRun, CreateProgressHandler(cmd.JsonOutput), ct);
@@ -220,34 +221,34 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
                 else if (!res.Success)
                 {
                     allOk = false;
-                    ui.WriteError(loc.T("update.failed", d.DriveLetterOrMount, res.Message));
+                    ConsoleRenderer.WriteError(loc.T("update.failed", d.DriveLetterOrMount, res.Message));
                 }
             }
 
             if (!cmd.JsonOutput && allOk)
             {
                 Console.WriteLine();
-                ui.WriteSuccess(loc.T("update.all_success", installed.Count));
+                ConsoleRenderer.WriteSuccess(loc.T("update.all_success", installed.Count));
             }
             return allOk ? 0 : 1;
         }
 
         if (string.IsNullOrWhiteSpace(cmd.DriveTarget))
         {
-            ui.WriteError(loc.T("cli.error.missing_drive"));
+            ConsoleRenderer.WriteError(loc.T("cli.error.missing_drive"));
             return 1;
         }
 
         var target = FindDrive(installed, cmd.DriveTarget);
         if (target is null)
         {
-            ui.WriteError(loc.T("cli.error.drive_not_found", cmd.DriveTarget));
+            ConsoleRenderer.WriteError(loc.T("cli.error.drive_not_found", cmd.DriveTarget));
             return 2;
         }
 
         if (!cmd.JsonOutput)
         {
-            ui.WriteInfo(loc.T("update.running", target.DriveLetterOrMount));
+            ConsoleRenderer.WriteInfo(loc.T("update.running", target.DriveLetterOrMount));
             Console.WriteLine();
         }
 
@@ -259,12 +260,12 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         else if (result.Success)
         {
             Console.WriteLine();
-            ui.WriteSuccess(result.Message);
+            ConsoleRenderer.WriteSuccess(result.Message);
         }
         else
         {
             Console.WriteLine();
-            ui.WriteError(loc.T("update.failed", target.DriveLetterOrMount, result.Message));
+            ConsoleRenderer.WriteError(loc.T("update.failed", target.DriveLetterOrMount, result.Message));
         }
 
         return result.Success ? 0 : (result.ExitCode == 0 ? 1 : result.ExitCode);
@@ -285,7 +286,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
 
         if (images.Count == 0)
         {
-            ui.WriteWarning(loc.T("images.list.empty"));
+            ConsoleRenderer.WriteWarning(loc.T("images.list.empty"));
             return 0;
         }
 
@@ -307,13 +308,13 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
 
         if (string.IsNullOrWhiteSpace(cmd.SourceFilePath))
         {
-            ui.WriteError(loc.T("cli.error.missing_file"));
+            ConsoleRenderer.WriteError(loc.T("cli.error.missing_file"));
             return 1;
         }
 
         if (!cmd.JsonOutput)
         {
-            ui.WriteInfo(loc.T("images.add.running", drive.DriveLetterOrMount));
+            ConsoleRenderer.WriteInfo(loc.T("images.add.running", drive.DriveLetterOrMount));
             Console.WriteLine();
         }
 
@@ -333,12 +334,12 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         else if (result.Success)
         {
             Console.WriteLine();
-            ui.WriteSuccess(result.Message);
+            ConsoleRenderer.WriteSuccess(result.Message);
         }
         else
         {
             Console.WriteLine();
-            ui.WriteError(result.Message);
+            ConsoleRenderer.WriteError(result.Message);
         }
 
         return result.Success ? 0 : (result.ExitCode == 0 ? 1 : result.ExitCode);
@@ -352,7 +353,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
 
         if (string.IsNullOrWhiteSpace(cmd.ImagePath))
         {
-            ui.WriteError(loc.T("cli.error.missing_image"));
+            ConsoleRenderer.WriteError(loc.T("cli.error.missing_image"));
             return 1;
         }
 
@@ -361,7 +362,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
             var confirm = ui.ReadYesNoOrBack(loc.T("images.remove.confirm", cmd.ImagePath), defaultYes: false, allowBack: false);
             if (confirm != true)
             {
-                ui.WriteWarning(loc.T("images.remove.cancelled"));
+                ConsoleRenderer.WriteWarning(loc.T("images.remove.cancelled"));
                 return 0;
             }
         }
@@ -373,11 +374,11 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         }
         else if (result.Success)
         {
-            ui.WriteSuccess(result.Message);
+            ConsoleRenderer.WriteSuccess(result.Message);
         }
         else
         {
-            ui.WriteError(result.Message);
+            ConsoleRenderer.WriteError(result.Message);
         }
 
         return result.Success ? 0 : (result.ExitCode == 0 ? 1 : result.ExitCode);
@@ -407,7 +408,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
 
         if (cmd.OrderedImages.Count == 0 && cmd.DefaultImage is null && !cmd.MenuTimeoutSeconds.HasValue && !cmd.MenuMode.HasValue)
         {
-            ui.WriteError(loc.T("cli.error.missing_images_order"));
+            ConsoleRenderer.WriteError(loc.T("cli.error.missing_images_order"));
             return 1;
         }
 
@@ -436,11 +437,11 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         }
         else if (result.Success)
         {
-            ui.WriteSuccess(result.Message);
+            ConsoleRenderer.WriteSuccess(result.Message);
         }
         else
         {
-            ui.WriteError(result.Message);
+            ConsoleRenderer.WriteError(result.Message);
         }
 
         return result.Success ? 0 : (result.ExitCode == 0 ? 1 : result.ExitCode);
@@ -454,7 +455,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
 
         if (string.IsNullOrWhiteSpace(cmd.ImagePath))
         {
-            ui.WriteError(loc.T("cli.error.missing_image"));
+            ConsoleRenderer.WriteError(loc.T("cli.error.missing_image"));
             return 1;
         }
 
@@ -476,11 +477,11 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         }
         else if (result.Success)
         {
-            ui.WriteSuccess(result.Message);
+            ConsoleRenderer.WriteSuccess(result.Message);
         }
         else
         {
-            ui.WriteError(result.Message);
+            ConsoleRenderer.WriteError(result.Message);
         }
 
         return result.Success ? 0 : (result.ExitCode == 0 ? 1 : result.ExitCode);
@@ -501,7 +502,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
 
         if (assignments.Count == 0)
         {
-            ui.WriteWarning(loc.T("unattended.empty"));
+            ConsoleRenderer.WriteWarning(loc.T("unattended.empty"));
             return 0;
         }
 
@@ -522,7 +523,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
 
         if (string.IsNullOrWhiteSpace(cmd.ImagePath))
         {
-            ui.WriteError(loc.T("cli.error.missing_image"));
+            ConsoleRenderer.WriteError(loc.T("cli.error.missing_image"));
             return 1;
         }
 
@@ -551,11 +552,11 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         }
         else if (result.Success)
         {
-            ui.WriteSuccess(result.Message);
+            ConsoleRenderer.WriteSuccess(result.Message);
         }
         else
         {
-            ui.WriteError(result.Message);
+            ConsoleRenderer.WriteError(result.Message);
         }
 
         return result.Success ? 0 : (result.ExitCode == 0 ? 1 : result.ExitCode);
@@ -569,7 +570,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
 
         if (string.IsNullOrWhiteSpace(cmd.ImagePath))
         {
-            ui.WriteError(loc.T("cli.error.missing_image"));
+            ConsoleRenderer.WriteError(loc.T("cli.error.missing_image"));
             return 1;
         }
 
@@ -580,11 +581,11 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         }
         else if (result.Success)
         {
-            ui.WriteSuccess(result.Message);
+            ConsoleRenderer.WriteSuccess(result.Message);
         }
         else
         {
-            ui.WriteError(result.Message);
+            ConsoleRenderer.WriteError(result.Message);
         }
 
         return result.Success ? 0 : (result.ExitCode == 0 ? 1 : result.ExitCode);
@@ -613,7 +614,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
 
         if (cmd.CatalogIds.Count == 0)
         {
-            ui.WriteError("Specify at least one ISO id with --ids <id1,id2>.");
+            ConsoleRenderer.WriteError("Specify at least one ISO id with --ids <id1,id2>.");
             return 1;
         }
 
@@ -627,8 +628,8 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
 
         var result = await orchestrator.IsoCatalog.DownloadAndInstallAsync(req, CreateProgressHandler(cmd.JsonOutput), ct);
         if (cmd.JsonOutput) Console.WriteLine(JsonSerializer.Serialize(result));
-        else if (result.Success) ui.WriteSuccess(result.Message);
-        else ui.WriteError(result.Message);
+        else if (result.Success) ConsoleRenderer.WriteSuccess(result.Message);
+        else ConsoleRenderer.WriteError(result.Message);
 
         return result.Success ? 0 : 1;
     }
@@ -663,44 +664,48 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
     {
         if (string.IsNullOrWhiteSpace(cmd.SourceFilePath))
         {
-            ui.WriteError("Specify a .json or .crkwtranslation file with --file <path>.");
+            ConsoleRenderer.WriteError("Specify a .json or .crkwtranslation file with --file <path>.");
             return 1;
         }
 
+        Core.Localization.TranslationPack pack;
         try
         {
-            var pack = orchestrator.Localization.ImportExternalPack(cmd.SourceFilePath);
-            orchestrator.Localization.TrySetLanguage(pack.LocaleCode);
-            var msg = orchestrator.Localization.T("lang.imported", pack.DisplayName, pack.LocaleCode);
-            if (cmd.JsonOutput) Console.WriteLine(JsonSerializer.Serialize(OperationResult.Ok(msg)));
-            else ui.WriteSuccess(msg);
-            return 0;
+            pack = orchestrator.Localization.ImportExternalPack(cmd.SourceFilePath);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or ArgumentException)
         {
             if (cmd.JsonOutput) Console.WriteLine(JsonSerializer.Serialize(OperationResult.Fail(ex.Message)));
-            else ui.WriteError(ex.Message);
+            else ConsoleRenderer.WriteError(ex.Message);
             return 1;
         }
+
+        orchestrator.Localization.TrySetLanguage(pack.LocaleCode);
+        var msg = orchestrator.Localization.T("lang.imported", pack.DisplayName, pack.LocaleCode);
+        if (cmd.JsonOutput) Console.WriteLine(JsonSerializer.Serialize(OperationResult.Ok(msg)));
+        else ConsoleRenderer.WriteSuccess(msg);
+        return 0;
     }
 
     private int ExecuteLangExport(ParsedCommand cmd)
     {
         var code = cmd.TranslationCode ?? orchestrator.Localization.CurrentLocaleCode;
         var outPath = cmd.OutputFilePath ?? $"{code}.crkwtranslation";
+        string written;
         try
         {
-            var written = orchestrator.Localization.ExportPack(code, outPath);
-            if (cmd.JsonOutput) Console.WriteLine(JsonSerializer.Serialize(OperationResult.Ok($"Exported {code} to {written}")));
-            else ui.WriteSuccess($"Exported {code} -> {written}");
-            return 0;
+            written = orchestrator.Localization.ExportPack(code, outPath);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or KeyNotFoundException)
         {
             if (cmd.JsonOutput) Console.WriteLine(JsonSerializer.Serialize(OperationResult.Fail(ex.Message)));
-            else ui.WriteError(ex.Message);
+            else ConsoleRenderer.WriteError(ex.Message);
             return 1;
         }
+
+        if (cmd.JsonOutput) Console.WriteLine(JsonSerializer.Serialize(OperationResult.Ok($"Exported {code} to {written}")));
+        else ConsoleRenderer.WriteSuccess($"Exported {code} -> {written}");
+        return 0;
     }
 
     private async Task<int> ExecuteRepairInstallAsync(ParsedCommand cmd, CancellationToken ct)
@@ -715,8 +720,8 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         }
 
         if (cmd.JsonOutput) Console.WriteLine(JsonSerializer.Serialize(res));
-        else if (res.Success) ui.WriteSuccess(res.Message);
-        else ui.WriteError(res.Message);
+        else if (res.Success) ConsoleRenderer.WriteSuccess(res.Message);
+        else ConsoleRenderer.WriteError(res.Message);
 
         return res.Success ? 0 : 1;
     }
@@ -726,7 +731,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         var loc = orchestrator.Localization;
         if (string.IsNullOrWhiteSpace(cmd.DriveTarget))
         {
-            ui.WriteError(loc.T("cli.error.missing_drive"));
+            ConsoleRenderer.WriteError(loc.T("cli.error.missing_drive"));
             return (null, 1);
         }
 
@@ -734,15 +739,15 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         var drive = FindDrive(installed, cmd.DriveTarget);
         if (drive is null)
         {
-            ui.WriteError(loc.T("cli.error.drive_not_found", cmd.DriveTarget));
+            ConsoleRenderer.WriteError(loc.T("cli.error.drive_not_found", cmd.DriveTarget));
             return (null, 2);
         }
 
         return (drive, 0);
     }
 
-    private IProgress<OperationProgress> CreateProgressHandler(bool jsonMode) =>
-        new Progress<OperationProgress>(p =>
+    private static Progress<OperationProgress> CreateProgressHandler(bool jsonMode) =>
+        new(p =>
         {
             if (jsonMode)
             {
@@ -750,7 +755,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
             }
             else
             {
-                ui.RenderProgressBar(p);
+                ConsoleRenderer.RenderProgressBar(p);
             }
         });
 

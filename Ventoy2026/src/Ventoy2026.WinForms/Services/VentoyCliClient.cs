@@ -86,9 +86,9 @@ public sealed class VentoyCliClient
         {
             "install",
             "--drive", driveLetter,
-            "--partition", partitionStyle.ToLowerInvariant(),
-            "--fs", fileSystem.ToLowerInvariant(),
-            "--cluster", clusterKey.ToLowerInvariant(),
+            "--partition", partitionStyle.ToUpperInvariant(),
+            "--fs", fileSystem.ToUpperInvariant(),
+            "--cluster", clusterKey.ToUpperInvariant(),
             "--align4k", align4Kb ? "true" : "false",
             "--lang", lang,
             "--yes",
@@ -153,7 +153,7 @@ public sealed class VentoyCliClient
         string driveLetter,
         string sourceFilePath,
         string? targetSubFolder,
-        string? alias,
+        string? menuAlias,
         bool dryRun,
         string lang,
         IProgress<OperationProgress>? progress = null,
@@ -178,10 +178,10 @@ public sealed class VentoyCliClient
             args.Add(targetSubFolder.Trim());
         }
 
-        if (!string.IsNullOrWhiteSpace(alias))
+        if (!string.IsNullOrWhiteSpace(menuAlias))
         {
             args.Add("--alias");
-            args.Add(alias.Trim());
+            args.Add(menuAlias.Trim());
         }
 
         if (dryRun)
@@ -512,7 +512,7 @@ public sealed class VentoyCliClient
         }
 
         var message = !string.IsNullOrWhiteSpace(stderr) ? stderr.Trim() : stdout.Trim();
-        return new OperationResult(exitCode == 0, message, ExitCode: exitCode);
+        return new OperationResult(exitCode == 0, message, exitCode: exitCode);
     }
 
     private async Task<OperationResult> RunStreamingOperationAsync(
@@ -540,16 +540,15 @@ public sealed class VentoyCliClient
         OperationResult? finalResult = null;
         var stderrTask = process.StandardError.ReadToEndAsync(ct);
 
-        while (!process.StandardOutput.EndOfStream)
+        while (await process.StandardOutput.ReadLineAsync(ct) is { } line)
         {
-            var line = await process.StandardOutput.ReadLineAsync(ct);
             if (string.IsNullOrWhiteSpace(line))
             {
                 continue;
             }
 
             var trimmed = line.Trim();
-            if (!trimmed.StartsWith('{'))
+            if (!trimmed.StartsWith('{', StringComparison.Ordinal))
             {
                 continue;
             }
@@ -567,7 +566,7 @@ public sealed class VentoyCliClient
         return finalResult ?? new OperationResult(
             process.ExitCode == 0,
             process.ExitCode == 0 ? "OK" : stderr.Trim(),
-            ExitCode: process.ExitCode);
+            exitCode: process.ExitCode);
     }
 
     private async Task<(int ExitCode, string StdOut, string StdErr)> RunCaptureAsync(

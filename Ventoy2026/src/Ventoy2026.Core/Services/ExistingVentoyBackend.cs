@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Ventoy2026.Core.Localization;
@@ -39,6 +40,7 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
         IProgress<OperationProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(options);
         if (options.DryRun)
         {
             return await SimulateInstallAsync(options, progress, cancellationToken);
@@ -54,7 +56,7 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
             return await InstallLinuxAsync(options, progress, cancellationToken);
         }
 
-        return new OperationResult(false, "Unsupported operating system. Ventoy 2026 supports Windows and Linux.", ExitCode: 1);
+        return new OperationResult(false, "Unsupported operating system. Ventoy 2026 supports Windows and Linux.", exitCode: 1);
     }
 
     public async Task<OperationResult> UpdateAsync(
@@ -63,6 +65,7 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
         IProgress<OperationProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(drive);
         if (dryRun)
         {
             return await SimulateUpdateAsync(drive, progress, cancellationToken);
@@ -78,15 +81,11 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
             return await UpdateLinuxAsync(drive, progress, cancellationToken);
         }
 
-        return new OperationResult(false, "Unsupported operating system. Ventoy 2026 supports Windows and Linux.", ExitCode: 1);
+        return new OperationResult(false, "Unsupported operating system. Ventoy 2026 supports Windows and Linux.", exitCode: 1);
     }
 
-    private async Task<OperationResult> InstallWindowsAsync(
-        InstallOptions options,
-        IProgress<OperationProgress>? progress,
-        CancellationToken ct)
+    private static (string ExeName, string ExePath) ResolveWindowsVentoyExe(string installDir)
     {
-        var installDir = ResolveVentoyInstallDirectory();
         var exeName = RuntimeInformation.ProcessArchitecture switch
         {
             Architecture.Arm64 => "Ventoy2Disk_ARM64.exe",
@@ -96,11 +95,19 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
                 : "Ventoy2Disk.exe",
             _ => "Ventoy2Disk.exe"
         };
+        return (exeName, Path.Combine(installDir, exeName));
+    }
 
-        var exePath = Path.Combine(installDir, exeName);
+    private async Task<OperationResult> InstallWindowsAsync(
+        InstallOptions options,
+        IProgress<OperationProgress>? progress,
+        CancellationToken ct)
+    {
+        var installDir = ResolveVentoyInstallDirectory();
+        var (exeName, exePath) = ResolveWindowsVentoyExe(installDir);
         if (!File.Exists(exePath))
         {
-            return new OperationResult(false, $"Native Ventoy installer not found at '{exePath}'.", ExitCode: 2);
+            return new OperationResult(false, $"Native Ventoy installer not found at '{exePath}'.", exitCode: 2);
         }
 
         var args = BuildWindowsInstallArgs(options);
@@ -123,7 +130,9 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
             return new OperationResult(false, "Failed to launch Ventoy2Disk.exe process.", $"{exeName} {args}", 1);
         }
 
-        // Ventoy2Disk CLI writes progress to Ventoy2Disk.log; smoothly advance while running
+        var stdoutTask = process.StandardOutput.ReadToEndAsync(ct);
+        var stderrTask = process.StandardError.ReadToEndAsync(ct);
+
         var pct = 15;
         while (!process.HasExited)
         {
@@ -139,15 +148,16 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
             progress?.Report(new OperationProgress(pct, stage));
         }
 
-        var stderr = await process.StandardError.ReadToEndAsync(ct);
+        _ = await stdoutTask;
+        var stderr = await stderrTask;
         if (process.ExitCode == 0)
         {
-            progress?.Report(new OperationProgress(100, loc.T("progress.completed"), IsCompleted: true));
+            progress?.Report(new OperationProgress(100, loc.T("progress.completed"), isCompleted: true));
             return new OperationResult(true, loc.T("install.success", options.TargetDrive.DriveLetterOrMount), $"{exeName} {args}", 0);
         }
 
         var errMsg = string.IsNullOrWhiteSpace(stderr) ? $"Ventoy2Disk exited with code {process.ExitCode}." : stderr.Trim();
-        progress?.Report(new OperationProgress(pct, errMsg, IsError: true));
+        progress?.Report(new OperationProgress(pct, errMsg, isError: true));
         return new OperationResult(false, errMsg, $"{exeName} {args}", process.ExitCode);
     }
 
@@ -157,10 +167,10 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
         CancellationToken ct)
     {
         var installDir = ResolveVentoyInstallDirectory();
-        var exePath = Path.Combine(installDir, "Ventoy2Disk.exe");
+        var (exeName, exePath) = ResolveWindowsVentoyExe(installDir);
         if (!File.Exists(exePath))
         {
-            return new OperationResult(false, $"Native Ventoy updater not found at '{exePath}'.", ExitCode: 2);
+            return new OperationResult(false, $"Native Ventoy updater not found at '{exePath}'.", exitCode: 2);
         }
 
         var targetArg = drive.PhysicalDriveNumber.HasValue
@@ -184,8 +194,11 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
         using var process = Process.Start(psi);
         if (process is null)
         {
-            return new OperationResult(false, "Failed to launch Ventoy2Disk.exe process.", $"Ventoy2Disk.exe {args}", 1);
+            return new OperationResult(false, $"Failed to launch {exeName} process.", $"{exeName} {args}", 1);
         }
+
+        var stdoutTask = process.StandardOutput.ReadToEndAsync(ct);
+        var stderrTask = process.StandardError.ReadToEndAsync(ct);
 
         var pct = 20;
         while (!process.HasExited)
@@ -195,16 +208,17 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
             progress?.Report(new OperationProgress(pct, pct < 70 ? loc.T("progress.writing_boot") : loc.T("progress.syncing")));
         }
 
+        _ = await stdoutTask;
+        var stderr = await stderrTask;
         if (process.ExitCode == 0)
         {
-            progress?.Report(new OperationProgress(100, loc.T("progress.completed"), IsCompleted: true));
-            return new OperationResult(true, loc.T("update.success", drive.DriveLetterOrMount), $"Ventoy2Disk.exe {args}", 0);
+            progress?.Report(new OperationProgress(100, loc.T("progress.completed"), isCompleted: true));
+            return new OperationResult(true, loc.T("update.success", drive.DriveLetterOrMount), $"{exeName} {args}", 0);
         }
 
-        var stderr = await process.StandardError.ReadToEndAsync(ct);
-        var errMsg = string.IsNullOrWhiteSpace(stderr) ? $"Ventoy2Disk exited with code {process.ExitCode}." : stderr.Trim();
-        progress?.Report(new OperationProgress(pct, errMsg, IsError: true));
-        return new OperationResult(false, errMsg, $"Ventoy2Disk.exe {args}", process.ExitCode);
+        var errMsg = string.IsNullOrWhiteSpace(stderr) ? $"{exeName} exited with code {process.ExitCode}." : stderr.Trim();
+        progress?.Report(new OperationProgress(pct, errMsg, isError: true));
+        return new OperationResult(false, errMsg, $"{exeName} {args}", process.ExitCode);
     }
 
     private async Task<OperationResult> InstallLinuxAsync(
@@ -216,7 +230,7 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
         var scriptPath = Path.Combine(installDir, "Ventoy2Disk.sh");
         if (!File.Exists(scriptPath))
         {
-            return new OperationResult(false, $"Native Ventoy script not found at '{scriptPath}'.", ExitCode: 2);
+            return new OperationResult(false, $"Native Ventoy script not found at '{scriptPath}'.", exitCode: 2);
         }
 
         var args = BuildLinuxInstallArgs(options);
@@ -240,7 +254,6 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
             return new OperationResult(false, "Failed to launch Ventoy2Disk.sh.", $"sh {scriptPath} {args}", 1);
         }
 
-        // User already confirmed twice in Ventoy 2026 UI/CLI; feed VentoyWorker.sh's y/y prompts
         await process.StandardInput.WriteLineAsync("y");
         await process.StandardInput.WriteLineAsync("y");
         await process.StandardInput.FlushAsync(ct);
@@ -249,10 +262,8 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
         var outputLines = new List<string>();
         var pct = 15;
 
-        while (!process.StandardOutput.EndOfStream)
+        while (await process.StandardOutput.ReadLineAsync(ct) is { } line)
         {
-            var line = await process.StandardOutput.ReadLineAsync(ct);
-            if (line is null) break;
             outputLines.Add(line);
 
             if (line.Contains("Create partitions", StringComparison.OrdinalIgnoreCase))
@@ -285,12 +296,10 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
             var errMsg = !string.IsNullOrWhiteSpace(stderr)
                 ? stderr.Trim()
                 : outputLines.LastOrDefault(l => !string.IsNullOrWhiteSpace(l)) ?? $"Ventoy2Disk.sh exited with code {process.ExitCode}.";
-            progress?.Report(new OperationProgress(pct, errMsg, IsError: true));
+            progress?.Report(new OperationProgress(pct, errMsg, isError: true));
             return new OperationResult(false, errMsg, $"sh Ventoy2Disk.sh {args}", process.ExitCode);
         }
 
-        // If the user selected a non-exFAT filesystem or a custom cluster size on Linux,
-        // safely reformat Partition 1 while leaving Partition 2 (VTOYEFI) & bootloader intact.
         if (options.FileSystem != FileSystemType.ExFat || !options.ClusterSize.IsDefault)
         {
             progress?.Report(new OperationProgress(92, loc.T("progress.formatting", options.FileSystem.ToString().ToUpperInvariant())));
@@ -298,12 +307,12 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
             var formatRes = await FormatLinuxPartition1Async(part1, options, ct);
             if (!formatRes.Success)
             {
-                progress?.Report(new OperationProgress(92, formatRes.Message, IsError: true));
+                progress?.Report(new OperationProgress(92, formatRes.Message, isError: true));
                 return formatRes;
             }
         }
 
-        progress?.Report(new OperationProgress(100, loc.T("progress.completed"), IsCompleted: true));
+        progress?.Report(new OperationProgress(100, loc.T("progress.completed"), isCompleted: true));
         return new OperationResult(true, loc.T("install.success", options.TargetDrive.DriveLetterOrMount), $"sh Ventoy2Disk.sh {args}", 0);
     }
 
@@ -316,7 +325,7 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
         var scriptPath = Path.Combine(installDir, "Ventoy2Disk.sh");
         if (!File.Exists(scriptPath))
         {
-            return new OperationResult(false, $"Native Ventoy script not found at '{scriptPath}'.", ExitCode: 2);
+            return new OperationResult(false, $"Native Ventoy script not found at '{scriptPath}'.", exitCode: 2);
         }
 
         var args = $"-u \"{drive.DevicePath}\"";
@@ -345,10 +354,8 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
         process.StandardInput.Close();
 
         var pct = 30;
-        while (!process.StandardOutput.EndOfStream)
+        while (await process.StandardOutput.ReadLineAsync(ct) is not null)
         {
-            var line = await process.StandardOutput.ReadLineAsync(ct);
-            if (line is null) break;
             pct = Math.Min(92, pct + 15);
             progress?.Report(new OperationProgress(pct, pct < 75 ? loc.T("progress.writing_boot") : loc.T("progress.syncing")));
         }
@@ -358,17 +365,18 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
 
         if (process.ExitCode == 0)
         {
-            progress?.Report(new OperationProgress(100, loc.T("progress.completed"), IsCompleted: true));
+            progress?.Report(new OperationProgress(100, loc.T("progress.completed"), isCompleted: true));
             return new OperationResult(true, loc.T("update.success", drive.DriveLetterOrMount), $"sh Ventoy2Disk.sh {args}", 0);
         }
 
         var errMsg = string.IsNullOrWhiteSpace(stderr) ? $"Ventoy2Disk.sh exited with code {process.ExitCode}." : stderr.Trim();
-        progress?.Report(new OperationProgress(pct, errMsg, IsError: true));
+        progress?.Report(new OperationProgress(pct, errMsg, isError: true));
         return new OperationResult(false, errMsg, $"sh Ventoy2Disk.sh {args}", process.ExitCode);
     }
 
     public static string BuildWindowsInstallArgs(InstallOptions options)
     {
+        ArgumentNullException.ThrowIfNull(options);
         var parts = new List<string> { "VTOYCLI", "/I" };
 
         if (options.TargetDrive.PhysicalDriveNumber.HasValue)
@@ -419,6 +427,7 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
 
     public static string BuildLinuxInstallArgs(InstallOptions options)
     {
+        ArgumentNullException.ThrowIfNull(options);
         var parts = new List<string> { "-I" };
         if (options.PartitionStyle == PartitionStyle.Gpt) parts.Add("-g");
         if (options.ReservedSpaceMb > 0) parts.Add($"-r {options.ReservedSpaceMb}");
@@ -462,28 +471,31 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
             _ => ("mkfs.exfat", $"-L \"{label}\" \"{part1}\"")
         };
 
-        try
+        var psi = new ProcessStartInfo
         {
-            var psi = new ProcessStartInfo
-            {
-                FileName = tool,
-                Arguments = args,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-            using var proc = Process.Start(psi);
-            if (proc is null) return new OperationResult(false, $"Failed to start {tool}.", $"{tool} {args}", 1);
+            FileName = tool,
+            Arguments = args,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        Process? proc = null;
+        string? startErr = null;
+        try { proc = Process.Start(psi); }
+        catch (Win32Exception ex) { startErr = ex.Message; }
+        catch (InvalidOperationException ex) { startErr = ex.Message; }
+
+        if (startErr is not null) return new OperationResult(false, $"Could not execute {tool}: {startErr}", $"{tool} {args}", 1);
+        if (proc is null) return new OperationResult(false, $"Failed to start {tool}.", $"{tool} {args}", 1);
+
+        using (proc)
+        {
             var err = await proc.StandardError.ReadToEndAsync(ct);
             await proc.WaitForExitAsync(ct);
             return proc.ExitCode == 0
                 ? new OperationResult(true, "Formatted partition 1.", $"{tool} {args}", 0)
                 : new OperationResult(false, $"{tool} failed: {err.Trim()}", $"{tool} {args}", proc.ExitCode);
-        }
-        catch (Exception ex)
-        {
-            return new OperationResult(false, $"Could not execute {tool}: {ex.Message}", $"{tool} {args}", 1);
         }
     }
 
@@ -510,7 +522,7 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
 
         foreach (var (pct, key, args) in stages)
         {
-            progress?.Report(new OperationProgress(pct, loc.T(key, args), IsCompleted: pct == 100));
+            progress?.Report(new OperationProgress(pct, loc.T(key, args), isCompleted: pct == 100));
             if (pct < 100) await Task.Delay(240, ct);
         }
 
@@ -537,7 +549,7 @@ public sealed class ExistingVentoyBackend(LocalizationService loc) : IVentoyBack
 
         foreach (var (pct, key) in stages)
         {
-            progress?.Report(new OperationProgress(pct, loc.T(key), IsCompleted: pct == 100));
+            progress?.Report(new OperationProgress(pct, loc.T(key), isCompleted: pct == 100));
             if (pct < 100) await Task.Delay(220, ct);
         }
 

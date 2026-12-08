@@ -30,7 +30,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             ui.RenderOption(8, loc.T("menu.main.help"));
             ui.RenderOption(9, loc.T("menu.main.exit"));
 
-            var input = ui.ReadPrompt(loc.T("menu.prompt"));
+            var input = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
             switch (input)
             {
                 case "1":
@@ -59,10 +59,10 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
                     break;
                 case "9":
                     Console.WriteLine();
-                    ui.WriteInfo(loc.T("menu.bye"));
+                    ConsoleRenderer.WriteInfo(loc.T("menu.bye"));
                     return;
                 default:
-                    ui.WriteError(loc.T("menu.invalid"));
+                    ConsoleRenderer.WriteError(loc.T("menu.invalid"));
                     await Task.Delay(900, ct);
                     break;
             }
@@ -91,7 +91,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             ui.RenderOption(importIdx, "Import .json / .crkwtranslation", isSecondary: true);
             ui.RenderBackOption(0);
 
-            var choice = ui.ReadPrompt(loc.T("menu.prompt"));
+            var choice = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
             if (choice == "0") return;
 
             if (int.TryParse(choice, out var idx))
@@ -99,33 +99,43 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
                 if (idx >= 1 && idx <= packs.Count)
                 {
                     loc.TrySetLanguage(packs[idx - 1].LocaleCode);
-                    ui.WriteSuccess(loc.T("lang.changed"));
+                    ConsoleRenderer.WriteSuccess(loc.T("lang.changed"));
                     ui.WaitForEnter();
                     return;
                 }
                 if (idx == importIdx)
                 {
-                    var path = ui.ReadPrompt(loc.T("lang.import_prompt"));
+                    var path = ConsoleRenderer.ReadPrompt(loc.T("lang.import_prompt"));
                     if (path != "0" && !string.IsNullOrWhiteSpace(path))
                     {
+                        Core.Localization.TranslationPack? imported = null;
+                        string? importError = null;
                         try
                         {
-                            var imported = loc.ImportExternalPack(path.Trim('"'));
-                            loc.TrySetLanguage(imported.LocaleCode);
-                            ui.WriteSuccess(loc.T("lang.imported", imported.DisplayName, imported.LocaleCode));
-                            ui.WaitForEnter();
+                            imported = loc.ImportExternalPack(path.Trim('"'));
                         }
-                        catch (Exception ex)
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException or ArgumentException)
                         {
-                            ui.WriteError(ex.Message);
-                            ui.WaitForEnter();
+                            importError = ex.Message;
                         }
+
+                        if (imported is not null)
+                        {
+                            loc.TrySetLanguage(imported.LocaleCode);
+                            ConsoleRenderer.WriteSuccess(loc.T("lang.imported", imported.DisplayName, imported.LocaleCode));
+                        }
+                        else if (importError is not null)
+                        {
+                            ConsoleRenderer.WriteError(importError);
+                        }
+
+                        ui.WaitForEnter();
                     }
                     continue;
                 }
             }
 
-            ui.WriteError(loc.T("menu.invalid"));
+            ConsoleRenderer.WriteError(loc.T("menu.invalid"));
             Thread.Sleep(800);
         }
     }
@@ -139,7 +149,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             Console.WriteLine(loc.T("help.body"));
             ui.RenderBackOption(0);
 
-            var choice = ui.ReadPrompt(loc.T("menu.prompt"));
+            var choice = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
             if (choice is "0" or "") return;
         }
     }
@@ -151,16 +161,16 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         while (true)
         {
             ui.RenderSectionHeader(loc.T("update.header"));
-            ui.WriteInfo(loc.T("drive.scanning"));
+            ConsoleRenderer.WriteInfo(loc.T("drive.scanning"));
             var installedDrives = await orchestrator.GetInstalledDrivesAsync(ct);
 
             ui.RenderSectionHeader(loc.T("update.header"));
 
             if (installedDrives.Count == 0)
             {
-                ui.WriteWarning(loc.T("drive.none_installed"));
+                ConsoleRenderer.WriteWarning(loc.T("drive.none_installed"));
                 ui.RenderBackOption(0);
-                var backOnly = ui.ReadPrompt(loc.T("menu.prompt"));
+                var backOnly = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
                 if (backOnly is "0" or "") return;
                 continue;
             }
@@ -184,12 +194,12 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
 
             ui.RenderBackOption(0);
 
-            var input = ui.ReadPrompt(loc.T("menu.prompt"));
+            var input = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
             if (input == "0") return;
 
             if (!int.TryParse(input, out var selected))
             {
-                ui.WriteError(loc.T("menu.invalid"));
+                ConsoleRenderer.WriteError(loc.T("menu.invalid"));
                 await Task.Delay(800, ct);
                 continue;
             }
@@ -206,7 +216,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
                 return;
             }
 
-            ui.WriteError(loc.T("menu.invalid"));
+            ConsoleRenderer.WriteError(loc.T("menu.invalid"));
             await Task.Delay(800, ct);
         }
     }
@@ -215,15 +225,15 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
     {
         var loc = orchestrator.Localization;
         ui.RenderSectionHeader(loc.T("update.header"));
-        ui.WriteInfo(loc.T("update.running", drive.DriveLetterOrMount));
+        ConsoleRenderer.WriteInfo(loc.T("update.running", drive.DriveLetterOrMount));
         Console.WriteLine();
 
-        var progress = new Progress<OperationProgress>(ui.RenderProgressBar);
+        var progress = new Progress<OperationProgress>(ConsoleRenderer.RenderProgressBar);
         var result = await orchestrator.UpdateAsync(drive, dryRun, progress, ct);
 
         Console.WriteLine();
-        if (result.Success) ui.WriteSuccess(result.Message);
-        else ui.WriteError(loc.T("update.failed", drive.DriveLetterOrMount, result.Message));
+        if (result.Success) ConsoleRenderer.WriteSuccess(result.Message);
+        else ConsoleRenderer.WriteError(loc.T("update.failed", drive.DriveLetterOrMount, result.Message));
 
         ui.WaitForEnter();
     }
@@ -238,18 +248,18 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         {
             var d = drives[i];
             Console.WriteLine();
-            ui.WriteInfo(loc.T("update.running_all", drives.Count, i + 1, drives.Count, d.DriveLetterOrMount));
-            var progress = new Progress<OperationProgress>(ui.RenderProgressBar);
+            ConsoleRenderer.WriteInfo(loc.T("update.running_all", drives.Count, i + 1, drives.Count, d.DriveLetterOrMount));
+            var progress = new Progress<OperationProgress>(ConsoleRenderer.RenderProgressBar);
             var res = await orchestrator.UpdateAsync(d, dryRun, progress, ct);
             if (!res.Success)
             {
                 allOk = false;
-                ui.WriteError(loc.T("update.failed", d.DriveLetterOrMount, res.Message));
+                ConsoleRenderer.WriteError(loc.T("update.failed", d.DriveLetterOrMount, res.Message));
             }
         }
 
         Console.WriteLine();
-        if (allOk) ui.WriteSuccess(loc.T("update.all_success", drives.Count));
+        if (allOk) ConsoleRenderer.WriteSuccess(loc.T("update.all_success", drives.Count));
         ui.WaitForEnter();
     }
 
@@ -362,7 +372,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
 
             if (drives.Count == 0)
             {
-                ui.WriteWarning(loc.T("drive.none_found"));
+                ConsoleRenderer.WriteWarning(loc.T("drive.none_found"));
                 Console.WriteLine();
             }
             else
@@ -379,7 +389,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             ui.RenderOption(refreshOption, loc.T("menu.refresh"), isSecondary: true);
             ui.RenderBackOption(0);
 
-            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            var raw = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
             if (raw == "0") return null;
 
             if (int.TryParse(raw, out var choice))
@@ -394,7 +404,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
                 }
             }
 
-            ui.WriteError(loc.T("menu.invalid"));
+            ConsoleRenderer.WriteError(loc.T("menu.invalid"));
             await Task.Delay(800, ct);
         }
     }
@@ -409,12 +419,12 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             ui.RenderOption(2, "GPT");
             ui.RenderBackOption(0);
 
-            var raw = ui.ReadPrompt($"{loc.T("menu.prompt")} [1]");
+            var raw = ConsoleRenderer.ReadPrompt($"{loc.T("menu.prompt")} [1]");
             if (string.IsNullOrEmpty(raw) || raw == "1") return PartitionStyle.Mbr;
             if (raw == "2") return PartitionStyle.Gpt;
             if (raw == "0") return null;
 
-            ui.WriteError(loc.T("menu.invalid"));
+            ConsoleRenderer.WriteError(loc.T("menu.invalid"));
             Thread.Sleep(700);
         }
     }
@@ -435,7 +445,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             }
             ui.RenderBackOption(0);
 
-            var raw = ui.ReadPrompt($"{loc.T("menu.prompt")} [1]");
+            var raw = ConsoleRenderer.ReadPrompt($"{loc.T("menu.prompt")} [1]");
             if (string.IsNullOrEmpty(raw)) return FileSystemType.ExFat;
             if (raw == "0") return null;
 
@@ -444,7 +454,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
                 return available[idx - 1];
             }
 
-            ui.WriteError(loc.T("menu.invalid"));
+            ConsoleRenderer.WriteError(loc.T("menu.invalid"));
             Thread.Sleep(700);
         }
     }
@@ -465,7 +475,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             }
             ui.RenderBackOption(0);
 
-            var raw = ui.ReadPrompt($"{loc.T("menu.prompt")} [1]");
+            var raw = ConsoleRenderer.ReadPrompt($"{loc.T("menu.prompt")} [1]");
             if (string.IsNullOrEmpty(raw)) return ClusterSizeOption.Default;
             if (raw == "0") return null;
 
@@ -474,7 +484,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
                 return all[idx - 1];
             }
 
-            ui.WriteError(loc.T("menu.invalid"));
+            ConsoleRenderer.WriteError(loc.T("menu.invalid"));
             Thread.Sleep(700);
         }
     }
@@ -496,18 +506,18 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             var maxAvailableMb = Math.Max(0, (drive.SizeBytes / (1024 * 1024)) - 64);
             while (true)
             {
-                var sizeRaw = ui.ReadPrompt(loc.T("install.reserve.size_prompt"));
+                var sizeRaw = ConsoleRenderer.ReadPrompt(loc.T("install.reserve.size_prompt"));
                 if (sizeRaw == "0") break;
 
                 if (!SpaceSizeParser.TryParseToMegabytes(sizeRaw, out var mb))
                 {
-                    ui.WriteError(loc.T("install.reserve.invalid"));
+                    ConsoleRenderer.WriteError(loc.T("install.reserve.invalid"));
                     continue;
                 }
 
                 if (drive.SizeBytes > 0 && mb > maxAvailableMb)
                 {
-                    ui.WriteError(loc.T("install.reserve.too_large", drive.FormattedSize));
+                    ConsoleRenderer.WriteError(loc.T("install.reserve.too_large", drive.FormattedSize));
                     continue;
                 }
 
@@ -553,47 +563,47 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             ui.RenderOption(1, loc.T("install.summary.action_install"));
             ui.RenderBackOption(0);
 
-            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            var raw = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
             if (raw == "0") return Step7Result.Back;
 
             if (raw != "1")
             {
-                ui.WriteError(loc.T("menu.invalid"));
+                ConsoleRenderer.WriteError(loc.T("menu.invalid"));
                 await Task.Delay(700, ct);
                 continue;
             }
 
             // Double Y/N Confirmation
             Console.WriteLine();
-            ui.WriteWarning(loc.T("install.confirm1", options.TargetDrive.DriveLetterOrMount));
+            ConsoleRenderer.WriteWarning(loc.T("install.confirm1", options.TargetDrive.DriveLetterOrMount));
             var c1 = ui.ReadYesNoOrBack("(Y/N) [N]", defaultYes: false, allowBack: false);
             if (c1 != true)
             {
-                ui.WriteWarning(loc.T("install.cancelled"));
+                ConsoleRenderer.WriteWarning(loc.T("install.cancelled"));
                 ui.WaitForEnter();
                 return Step7Result.Cancelled;
             }
 
             Console.WriteLine();
-            ui.WriteWarning(loc.T("install.confirm2", options.TargetDrive.DriveLetterOrMount));
+            ConsoleRenderer.WriteWarning(loc.T("install.confirm2", options.TargetDrive.DriveLetterOrMount));
             var c2 = ui.ReadYesNoOrBack("(Y/N) [N]", defaultYes: false, allowBack: false);
             if (c2 != true)
             {
-                ui.WriteWarning(loc.T("install.cancelled"));
+                ConsoleRenderer.WriteWarning(loc.T("install.cancelled"));
                 ui.WaitForEnter();
                 return Step7Result.Cancelled;
             }
 
             Console.WriteLine();
-            ui.WriteInfo(loc.T("install.running", options.TargetDrive.DriveLetterOrMount));
+            ConsoleRenderer.WriteInfo(loc.T("install.running", options.TargetDrive.DriveLetterOrMount));
             Console.WriteLine();
 
-            var progress = new Progress<OperationProgress>(ui.RenderProgressBar);
+            var progress = new Progress<OperationProgress>(ConsoleRenderer.RenderProgressBar);
             var result = await orchestrator.InstallAsync(options, progress, ct);
 
             Console.WriteLine();
-            if (result.Success) ui.WriteSuccess(result.Message);
-            else ui.WriteError(loc.T("install.failed", options.TargetDrive.DriveLetterOrMount, result.Message));
+            if (result.Success) ConsoleRenderer.WriteSuccess(result.Message);
+            else ConsoleRenderer.WriteError(loc.T("install.failed", options.TargetDrive.DriveLetterOrMount, result.Message));
 
             ui.WaitForEnter();
             return Step7Result.Completed;
@@ -615,7 +625,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
 
             if (installedDrives.Count == 0)
             {
-                ui.WriteWarning(loc.T("drive.none_installed"));
+                ConsoleRenderer.WriteWarning(loc.T("drive.none_installed"));
                 Console.WriteLine();
             }
             else
@@ -634,7 +644,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             ui.RenderOption(refreshOption, loc.T("menu.refresh"), isSecondary: true);
             ui.RenderBackOption(0);
 
-            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            var raw = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
             if (raw == "0") return;
 
             if (int.TryParse(raw, out var idx))
@@ -647,7 +657,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
                 }
             }
 
-            ui.WriteError(loc.T("menu.invalid"));
+            ConsoleRenderer.WriteError(loc.T("menu.invalid"));
             await Task.Delay(800, ct);
         }
     }
@@ -666,7 +676,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             ui.RenderOption(5, loc.T("images.hub.json"));
             ui.RenderBackOption(0);
 
-            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            var raw = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
             switch (raw)
             {
                 case "0":
@@ -687,7 +697,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
                     await ShowVentoyJsonPreviewScreenAsync(drive, ct);
                     break;
                 default:
-                    ui.WriteError(loc.T("menu.invalid"));
+                    ConsoleRenderer.WriteError(loc.T("menu.invalid"));
                     await Task.Delay(700, ct);
                     break;
             }
@@ -704,7 +714,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
 
             if (images.Count == 0)
             {
-                ui.WriteWarning(loc.T("images.list.empty"));
+                ConsoleRenderer.WriteWarning(loc.T("images.list.empty"));
             }
             else
             {
@@ -724,7 +734,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             }
 
             ui.RenderBackOption(0);
-            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            var raw = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
             if (raw is "0" or "") return;
         }
     }
@@ -735,20 +745,20 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         ui.RenderSectionHeader(loc.T("images.add.header", drive.DriveLetterOrMount));
         ui.RenderBackOption(0);
 
-        var filePath = ui.ReadPrompt(loc.T("images.add.path_prompt"));
+        var filePath = ConsoleRenderer.ReadPrompt(loc.T("images.add.path_prompt"));
         if (string.IsNullOrWhiteSpace(filePath) || filePath == "0") return;
 
-        var subFolder = ui.ReadPrompt(loc.T("images.add.folder_prompt"));
+        var subFolder = ConsoleRenderer.ReadPrompt(loc.T("images.add.folder_prompt"));
         if (subFolder == "0") return;
 
-        var alias = ui.ReadPrompt(loc.T("images.add.alias_prompt"));
+        var alias = ConsoleRenderer.ReadPrompt(loc.T("images.add.alias_prompt"));
         if (alias == "0") return;
 
         Console.WriteLine();
-        ui.WriteInfo(loc.T("images.add.running", drive.DriveLetterOrMount));
+        ConsoleRenderer.WriteInfo(loc.T("images.add.running", drive.DriveLetterOrMount));
         Console.WriteLine();
 
-        var progress = new Progress<OperationProgress>(ui.RenderProgressBar);
+        var progress = new Progress<OperationProgress>(ConsoleRenderer.RenderProgressBar);
         var result = await orchestrator.AddImageAsync(
             drive,
             filePath,
@@ -759,8 +769,8 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             ct);
 
         Console.WriteLine();
-        if (result.Success) ui.WriteSuccess(result.Message);
-        else ui.WriteError(result.Message);
+        if (result.Success) ConsoleRenderer.WriteSuccess(result.Message);
+        else ConsoleRenderer.WriteError(result.Message);
 
         ui.WaitForEnter();
     }
@@ -789,14 +799,14 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
                 ? loc.T("menu_order.default_first")
                 : config.DefaultImage;
 
-            ui.WriteInfo(loc.T("menu_order.settings_line", modeText, timeoutText, defaultText));
+            ConsoleRenderer.WriteInfo(loc.T("menu_order.settings_line", modeText, timeoutText, defaultText));
             Console.WriteLine();
 
             if (workingOrder.Count == 0)
             {
-                ui.WriteWarning(loc.T("images.list.empty"));
+                ConsoleRenderer.WriteWarning(loc.T("images.list.empty"));
                 ui.RenderBackOption(0);
-                var back = ui.ReadPrompt(loc.T("menu.prompt"));
+                var back = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
                 if (back is "0" or "") return;
                 continue;
             }
@@ -835,7 +845,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             ui.RenderOption(8, loc.T("menu_order.action_save") + (dirty ? " *" : string.Empty));
             ui.RenderBackOption(0);
 
-            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            var raw = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
             if (raw == "0") return;
 
             switch (raw)
@@ -888,7 +898,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
                     if (idx.HasValue)
                     {
                         var targetPath = workingOrder[idx.Value];
-                        var newAlias = ui.ReadPrompt(loc.T("menu_order.alias_prompt", targetPath));
+                        var newAlias = ConsoleRenderer.ReadPrompt(loc.T("menu_order.alias_prompt", targetPath));
                         if (string.IsNullOrWhiteSpace(newAlias))
                         {
                             config.Aliases.Remove(targetPath);
@@ -903,7 +913,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
                 }
                 case "6": // Timeout
                 {
-                    var secRaw = ui.ReadPrompt(loc.T("menu_order.timeout_prompt"));
+                    var secRaw = ConsoleRenderer.ReadPrompt(loc.T("menu_order.timeout_prompt"));
                     if (int.TryParse(secRaw, out var seconds) && seconds >= 0)
                     {
                         config.MenuTimeoutSeconds = seconds;
@@ -911,7 +921,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
                     }
                     else
                     {
-                        ui.WriteError(loc.T("menu.invalid"));
+                        ConsoleRenderer.WriteError(loc.T("menu.invalid"));
                         await Task.Delay(700, ct);
                     }
                     break;
@@ -932,17 +942,17 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
                     if (res.Success)
                     {
                         dirty = false;
-                        ui.WriteSuccess(res.Message);
+                        ConsoleRenderer.WriteSuccess(res.Message);
                     }
                     else
                     {
-                        ui.WriteError(res.Message);
+                        ConsoleRenderer.WriteError(res.Message);
                     }
                     ui.WaitForEnter();
                     break;
                 }
                 default:
-                    ui.WriteError(loc.T("menu.invalid"));
+                    ConsoleRenderer.WriteError(loc.T("menu.invalid"));
                     await Task.Delay(700, ct);
                     break;
             }
@@ -952,7 +962,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
     private int? PromptImageIndex(int count)
     {
         var loc = orchestrator.Localization;
-        var raw = ui.ReadPrompt($"{loc.T("menu_order.pick_image")} (1-{count}, 0 = {loc.T("menu.back")})");
+        var raw = ConsoleRenderer.ReadPrompt($"{loc.T("menu_order.pick_image")} (1-{count}, 0 = {loc.T("menu.back")})");
         if (int.TryParse(raw, out var num) && num >= 1 && num <= count)
         {
             return num - 1;
@@ -970,9 +980,9 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
 
             if (images.Count == 0)
             {
-                ui.WriteWarning(loc.T("images.list.empty"));
+                ConsoleRenderer.WriteWarning(loc.T("images.list.empty"));
                 ui.RenderBackOption(0);
-                var back = ui.ReadPrompt(loc.T("menu.prompt"));
+                var back = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
                 if (back is "0" or "") return;
                 continue;
             }
@@ -983,7 +993,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             }
             ui.RenderBackOption(0);
 
-            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            var raw = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
             if (raw == "0") return;
 
             if (int.TryParse(raw, out var idx) && idx >= 1 && idx <= images.Count)
@@ -992,19 +1002,19 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
                 var confirm = ui.ReadYesNoOrBack(loc.T("images.remove.confirm", selected.RelativePath), defaultYes: false, allowBack: false);
                 if (confirm != true)
                 {
-                    ui.WriteWarning(loc.T("images.remove.cancelled"));
+                    ConsoleRenderer.WriteWarning(loc.T("images.remove.cancelled"));
                     ui.WaitForEnter();
                     return;
                 }
 
                 var res = await orchestrator.RemoveImageAsync(drive, selected.RelativePath, dryRun, ct);
-                if (res.Success) ui.WriteSuccess(res.Message);
-                else ui.WriteError(res.Message);
+                if (res.Success) ConsoleRenderer.WriteSuccess(res.Message);
+                else ConsoleRenderer.WriteError(res.Message);
                 ui.WaitForEnter();
                 return;
             }
 
-            ui.WriteError(loc.T("menu.invalid"));
+            ConsoleRenderer.WriteError(loc.T("menu.invalid"));
             await Task.Delay(700, ct);
         }
     }
@@ -1016,7 +1026,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         var config = await orchestrator.LoadBootMenuConfigAsync(drive, ct);
         Console.WriteLine(orchestrator.BuildVentoyJsonPreview(config));
         ui.RenderBackOption(0);
-        ui.ReadPrompt(loc.T("menu.prompt"));
+        ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
     }
 
     // =========================================================================
@@ -1034,7 +1044,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
 
             if (installedDrives.Count == 0)
             {
-                ui.WriteWarning(loc.T("drive.none_installed"));
+                ConsoleRenderer.WriteWarning(loc.T("drive.none_installed"));
                 Console.WriteLine();
             }
             else
@@ -1053,7 +1063,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             ui.RenderOption(refreshOption, loc.T("menu.refresh"), isSecondary: true);
             ui.RenderBackOption(0);
 
-            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            var raw = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
             if (raw == "0") return;
 
             if (int.TryParse(raw, out var idx))
@@ -1066,7 +1076,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
                 }
             }
 
-            ui.WriteError(loc.T("menu.invalid"));
+            ConsoleRenderer.WriteError(loc.T("menu.invalid"));
             await Task.Delay(700, ct);
         }
     }
@@ -1084,7 +1094,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             ui.RenderOption(4, loc.T("images.hub.json"));
             ui.RenderBackOption(0);
 
-            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            var raw = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
             switch (raw)
             {
                 case "0":
@@ -1102,7 +1112,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
                     await ShowVentoyJsonPreviewScreenAsync(drive, ct);
                     break;
                 default:
-                    ui.WriteError(loc.T("menu.invalid"));
+                    ConsoleRenderer.WriteError(loc.T("menu.invalid"));
                     await Task.Delay(700, ct);
                     break;
             }
@@ -1119,7 +1129,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
 
             if (items.Count == 0)
             {
-                ui.WriteWarning(loc.T("unattended.empty"));
+                ConsoleRenderer.WriteWarning(loc.T("unattended.empty"));
             }
             else
             {
@@ -1135,7 +1145,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             }
 
             ui.RenderBackOption(0);
-            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            var raw = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
             if (raw is "0" or "") return;
         }
     }
@@ -1148,9 +1158,9 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         ui.RenderSectionHeader(loc.T("unattended.header", drive.DriveLetterOrMount));
         if (images.Count == 0)
         {
-            ui.WriteWarning(loc.T("images.list.empty"));
+            ConsoleRenderer.WriteWarning(loc.T("images.list.empty"));
             ui.RenderBackOption(0);
-            ui.ReadPrompt(loc.T("menu.prompt"));
+            ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
             return;
         }
 
@@ -1162,11 +1172,11 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         }
         ui.RenderBackOption(0);
 
-        var isoRaw = ui.ReadPrompt(loc.T("menu.prompt"));
+        var isoRaw = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
         if (isoRaw == "0") return;
         if (!int.TryParse(isoRaw, out var isoIdx) || isoIdx < 1 || isoIdx > images.Count)
         {
-            ui.WriteError(loc.T("menu.invalid"));
+            ConsoleRenderer.WriteError(loc.T("menu.invalid"));
             await Task.Delay(700, ct);
             return;
         }
@@ -1182,7 +1192,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         ui.RenderOption(5, "Fedora / RHEL Kickstart (ks.cfg)");
         ui.RenderBackOption(0);
 
-        var osRaw = ui.ReadPrompt($"{loc.T("menu.prompt")} [1]");
+        var osRaw = ConsoleRenderer.ReadPrompt($"{loc.T("menu.prompt")} [1]");
         if (osRaw == "0") return;
         var osFamily = osRaw switch
         {
@@ -1197,19 +1207,19 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         var defaultLocale = loc.CurrentLanguage == AppLanguage.Spanish ? "es-ES" : "en-GB";
         var defaultKb = loc.CurrentLanguage == AppLanguage.Spanish ? "es" : "gb";
 
-        var hostname = ui.ReadPrompt(loc.T("unattended.prompt_host"));
+        var hostname = ConsoleRenderer.ReadPrompt(loc.T("unattended.prompt_host"));
         if (string.IsNullOrWhiteSpace(hostname)) hostname = "CROKET-PC";
 
-        var username = ui.ReadPrompt(loc.T("unattended.prompt_user"));
+        var username = ConsoleRenderer.ReadPrompt(loc.T("unattended.prompt_user"));
         if (string.IsNullOrWhiteSpace(username)) username = "croket";
 
-        var password = ui.ReadPrompt(loc.T("unattended.prompt_pass"));
+        var password = ConsoleRenderer.ReadPrompt(loc.T("unattended.prompt_pass"));
         if (string.IsNullOrWhiteSpace(password)) password = "ChangeMe2026!";
 
-        var locale = ui.ReadPrompt(loc.T("unattended.prompt_locale"));
+        var locale = ConsoleRenderer.ReadPrompt(loc.T("unattended.prompt_locale"));
         if (string.IsNullOrWhiteSpace(locale)) locale = defaultLocale;
 
-        var kb = ui.ReadPrompt(loc.T("unattended.prompt_kb"));
+        var kb = ConsoleRenderer.ReadPrompt(loc.T("unattended.prompt_kb"));
         if (string.IsNullOrWhiteSpace(kb)) kb = defaultKb;
 
         string? productKey = null;
@@ -1218,7 +1228,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
 
         if (osFamily is UnattendedOsFamily.Windows11 or UnattendedOsFamily.Windows10)
         {
-            var pk = ui.ReadPrompt(loc.T("unattended.prompt_key"));
+            var pk = ConsoleRenderer.ReadPrompt(loc.T("unattended.prompt_key"));
             if (!string.IsNullOrWhiteSpace(pk)) productKey = pk;
 
             if (osFamily == UnattendedOsFamily.Windows11)
@@ -1251,8 +1261,8 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
 
         var result = await orchestrator.CreateUnattendedAsync(drive, profile, dryRun, ct);
         Console.WriteLine();
-        if (result.Success) ui.WriteSuccess(result.Message);
-        else ui.WriteError(result.Message);
+        if (result.Success) ConsoleRenderer.WriteSuccess(result.Message);
+        else ConsoleRenderer.WriteError(result.Message);
 
         ui.WaitForEnter();
     }
@@ -1267,9 +1277,9 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
 
             if (items.Count == 0)
             {
-                ui.WriteWarning(loc.T("unattended.empty"));
+                ConsoleRenderer.WriteWarning(loc.T("unattended.empty"));
                 ui.RenderBackOption(0);
-                var back = ui.ReadPrompt(loc.T("menu.prompt"));
+                var back = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
                 if (back is "0" or "") return;
                 continue;
             }
@@ -1280,19 +1290,19 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             }
             ui.RenderBackOption(0);
 
-            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            var raw = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
             if (raw == "0") return;
 
             if (int.TryParse(raw, out var idx) && idx >= 1 && idx <= items.Count)
             {
                 var res = await orchestrator.RemoveUnattendedAsync(drive, items[idx - 1].Image, deleteScriptFile: true, dryRun, ct);
-                if (res.Success) ui.WriteSuccess(res.Message);
-                else ui.WriteError(res.Message);
+                if (res.Success) ConsoleRenderer.WriteSuccess(res.Message);
+                else ConsoleRenderer.WriteError(res.Message);
                 ui.WaitForEnter();
                 return;
             }
 
-            ui.WriteError(loc.T("menu.invalid"));
+            ConsoleRenderer.WriteError(loc.T("menu.invalid"));
             await Task.Delay(700, ct);
         }
     }
@@ -1307,7 +1317,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         var drives = await orchestrator.GetInstalledDrivesAsync(ct);
         if (drives.Count == 0)
         {
-            ui.WriteWarning(loc.T("drive.none_installed"));
+            ConsoleRenderer.WriteWarning(loc.T("drive.none_installed"));
             ui.WaitForEnter();
             return;
         }
@@ -1321,7 +1331,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         }
         ui.RenderBackOption(0);
 
-        var pick = ui.ReadPrompt(loc.T("catalog.pick_ids"));
+        var pick = ConsoleRenderer.ReadPrompt(loc.T("catalog.pick_ids"));
         if (pick is "0" or "") return;
 
         var selectedIds = new List<string>();
@@ -1333,17 +1343,17 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
 
         if (selectedIds.Count == 0) return;
 
-        var posInput = ui.ReadPrompt(loc.T("catalog.pick_pos"));
+        var posInput = ConsoleRenderer.ReadPrompt(loc.T("catalog.pick_pos"));
         var pos = posInput == "1" ? IsoInsertPosition.Top : IsoInsertPosition.Bottom;
 
         var res = await orchestrator.IsoCatalog.DownloadAndInstallAsync(
             new CatalogDownloadRequest(drives[0], selectedIds, "ISO", pos, VerifySha256: true, DryRun: dryRun),
-            new Progress<OperationProgress>(ui.RenderProgressBar),
+            new Progress<OperationProgress>(ConsoleRenderer.RenderProgressBar),
             ct);
 
         Console.WriteLine();
-        if (res.Success) ui.WriteSuccess(res.Message);
-        else ui.WriteError(res.Message);
+        if (res.Success) ConsoleRenderer.WriteSuccess(res.Message);
+        else ConsoleRenderer.WriteError(res.Message);
         ui.WaitForEnter();
     }
 
@@ -1357,7 +1367,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         var drives = await orchestrator.GetInstalledDrivesAsync(ct);
         if (drives.Count == 0)
         {
-            ui.WriteWarning(loc.T("drive.none_installed"));
+            ConsoleRenderer.WriteWarning(loc.T("drive.none_installed"));
             ui.WaitForEnter();
             return;
         }
@@ -1370,20 +1380,20 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             ui.RenderOption(2, loc.T("repair.install_support"));
             ui.RenderBackOption(0);
 
-            var raw = ui.ReadPrompt(loc.T("menu.prompt"));
+            var raw = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
             if (raw == "0") return;
 
             OperationResult? res = raw switch
             {
-                "1" => await orchestrator.IsoCatalog.InstallBundledItRepairIsoAsync(drive, dryRun, new Progress<OperationProgress>(ui.RenderProgressBar), ct),
-                "2" => await orchestrator.IsoCatalog.InstallBundledSupportIsoAsync(drive, dryRun, new Progress<OperationProgress>(ui.RenderProgressBar), ct),
+                "1" => await orchestrator.IsoCatalog.InstallBundledItRepairIsoAsync(drive, dryRun, new Progress<OperationProgress>(ConsoleRenderer.RenderProgressBar), ct),
+                "2" => await orchestrator.IsoCatalog.InstallBundledSupportIsoAsync(drive, dryRun, new Progress<OperationProgress>(ConsoleRenderer.RenderProgressBar), ct),
                 _ => null
             };
 
             if (res is null) continue;
             Console.WriteLine();
-            if (res.Success) ui.WriteSuccess(res.Message);
-            else ui.WriteError(res.Message);
+            if (res.Success) ConsoleRenderer.WriteSuccess(res.Message);
+            else ConsoleRenderer.WriteError(res.Message);
             ui.WaitForEnter();
         }
     }

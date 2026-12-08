@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 
 namespace Ventoy2026.Core.Models;
@@ -26,12 +27,13 @@ public static class VentoyImageFormats
 
     public static string NormalizeVentoyPath(string relativePath)
     {
+        ArgumentNullException.ThrowIfNull(relativePath);
         var clean = relativePath.Trim().Replace('\\', '/');
         while (clean.Contains("//", StringComparison.Ordinal))
         {
             clean = clean.Replace("//", "/", StringComparison.Ordinal);
         }
-        if (!clean.StartsWith('/'))
+        if (!clean.StartsWith('/', StringComparison.Ordinal))
         {
             clean = "/" + clean;
         }
@@ -103,12 +105,14 @@ public sealed class VentoyBootMenuConfig
     /// <summary>
     /// Explicit load order written to Ventoy's "image_list" array.
     /// </summary>
-    public List<string> ImageOrder { get; set; } = [];
+    [SuppressMessage("Usage", "CA2227:Collection properties should be read only", Justification = "Mutable DTO for ventoy.json menu configuration.")]
+    public IList<string> ImageOrder { get; set; } = [];
 
     /// <summary>
     /// Optional friendly aliases keyed by normalized Ventoy path ("/path/to/image.iso").
     /// </summary>
-    public Dictionary<string, string> Aliases { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    [SuppressMessage("Usage", "CA2227:Collection properties should be read only", Justification = "Mutable DTO for ventoy.json menu configuration.")]
+    public IDictionary<string, string> Aliases { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Default highlighted/booted image (VTOY_DEFAULT_IMAGE).

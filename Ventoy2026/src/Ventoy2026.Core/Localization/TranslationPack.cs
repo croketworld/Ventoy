@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
@@ -28,6 +29,7 @@ public sealed record TranslationPack(
 public static class TranslationLoader
 {
     private const string CrkwHeader = "# CRKWTRANSLATION v1";
+    private static readonly JsonSerializerOptions IndentedJsonOptions = new() { WriteIndented = true };
 
     public static string GetDefaultTranslationsDirectory()
     {
@@ -49,20 +51,18 @@ public static class TranslationLoader
         foreach (var file in Directory.EnumerateFiles(dir, "*.*", SearchOption.TopDirectoryOnly)
                      .OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
         {
-            var ext = Path.GetExtension(file).ToLowerInvariant();
-            if (ext is not (".json" or ".crkwtranslation"))
+            var ext = Path.GetExtension(file).ToUpperInvariant();
+            if (ext is not (".JSON" or ".CRKWTRANSLATION"))
                 continue;
 
-            try
-            {
-                var pack = LoadFromFile(file);
-                if (pack is not null)
-                    packs.Add(pack);
-            }
-            catch
-            {
-                // Skip malformed community packs safely so the app always boots.
-            }
+            TranslationPack? pack = null;
+            try { pack = LoadFromFile(file); }
+            catch (IOException) { /* Skip unreadable community pack */ }
+            catch (JsonException) { /* Skip malformed JSON community pack */ }
+            catch (UnauthorizedAccessException) { /* Skip inaccessible community pack */ }
+
+            if (pack is not null)
+                packs.Add(pack);
         }
 
         return packs;
@@ -74,18 +74,19 @@ public static class TranslationLoader
             return null;
 
         var content = File.ReadAllText(filePath, Encoding.UTF8);
-        var ext = Path.GetExtension(filePath).ToLowerInvariant();
+        var ext = Path.GetExtension(filePath).ToUpperInvariant();
         var fileLocale = Path.GetFileNameWithoutExtension(filePath);
 
-        return ext == ".crkwtranslation"
+        return ext == ".CRKWTRANSLATION"
             ? ParseCrkwTranslation(content, filePath, fileLocale)
             : ParseJsonPack(content, filePath, fileLocale);
     }
 
     public static TranslationPack ParseCrkwTranslation(string content, string? sourcePath = null, string? defaultLocale = null)
     {
+        ArgumentNullException.ThrowIfNull(content);
         var trimmed = content.TrimStart();
-        if (trimmed.StartsWith('{'))
+        if (trimmed.StartsWith('{', StringComparison.Ordinal))
         {
             var jsonPack = ParseJsonPack(trimmed, sourcePath, defaultLocale);
             return jsonPack with { Format = TranslationPackFormat.CrkwTranslation };
@@ -99,10 +100,10 @@ public static class TranslationLoader
         var dict = new Dictionary<string, string>(StringComparer.Ordinal);
         bool inBody = false;
 
-        foreach (var rawLine in content.Replace("\r\n", "\n").Split('\n'))
+        foreach (var rawLine in content.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
         {
             var line = rawLine.Trim();
-            if (string.IsNullOrEmpty(line) || line.StartsWith('#'))
+            if (string.IsNullOrEmpty(line) || line.StartsWith('#', StringComparison.Ordinal))
                 continue;
 
             if (line == "---")
@@ -111,30 +112,30 @@ public static class TranslationLoader
                 continue;
             }
 
-            if (!inBody && line.StartsWith('@'))
+            if (!inBody && line.StartsWith('@', StringComparison.Ordinal))
             {
-                var colon = line.IndexOf(':');
+                var colon = line.IndexOf(':', StringComparison.Ordinal);
                 if (colon > 1)
                 {
-                    var metaKey = line[1..colon].Trim().ToLowerInvariant();
+                    var metaKey = line[1..colon].Trim().ToUpperInvariant();
                     var metaVal = line[(colon + 1)..].Trim();
                     switch (metaKey)
                     {
-                        case "locale": locale = metaVal; break;
-                        case "name": displayName = metaVal; break;
-                        case "author": author = metaVal; break;
-                        case "version": version = metaVal; break;
-                        case "fallback": fallback = metaVal; break;
+                        case "LOCALE": locale = metaVal; break;
+                        case "NAME": displayName = metaVal; break;
+                        case "AUTHOR": author = metaVal; break;
+                        case "VERSION": version = metaVal; break;
+                        case "FALLBACK": fallback = metaVal; break;
                     }
                 }
                 continue;
             }
 
-            var eq = line.IndexOf('=');
+            var eq = line.IndexOf('=', StringComparison.Ordinal);
             if (eq > 0)
             {
                 var key = line[..eq].Trim();
-                var val = line[(eq + 1)..].Trim().Replace("\\n", "\n");
+                var val = line[(eq + 1)..].Trim().Replace("\\n", "\n", StringComparison.Ordinal);
                 if (!string.IsNullOrEmpty(key))
                     dict[key] = val;
             }
@@ -199,24 +200,26 @@ public static class TranslationLoader
 
     public static string SerializeToCrkwTranslation(TranslationPack pack)
     {
+        ArgumentNullException.ThrowIfNull(pack);
         var sb = new StringBuilder();
         sb.AppendLine(CrkwHeader);
-        sb.AppendLine($"@locale: {pack.LocaleCode}");
-        sb.AppendLine($"@name: {pack.DisplayName}");
-        sb.AppendLine($"@author: {pack.Author}");
-        sb.AppendLine($"@version: {pack.Version}");
-        sb.AppendLine($"@fallback: {pack.FallbackLocale}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"@locale: {pack.LocaleCode}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"@name: {pack.DisplayName}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"@author: {pack.Author}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"@version: {pack.Version}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"@fallback: {pack.FallbackLocale}");
         sb.AppendLine("---");
         foreach (var kv in pack.Strings.OrderBy(k => k.Key, StringComparer.Ordinal))
         {
-            var escaped = kv.Value.Replace("\r\n", "\n").Replace("\n", "\\n");
-            sb.AppendLine($"{kv.Key} = {escaped}");
+            var escaped = kv.Value.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", "\\n", StringComparison.Ordinal);
+            sb.AppendLine(CultureInfo.InvariantCulture, $"{kv.Key} = {escaped}");
         }
         return sb.ToString();
     }
 
     public static string SerializeToJson(TranslationPack pack)
     {
+        ArgumentNullException.ThrowIfNull(pack);
         var payload = new
         {
             locale = pack.LocaleCode,
@@ -226,6 +229,6 @@ public static class TranslationLoader
             fallback = pack.FallbackLocale,
             strings = pack.Strings.OrderBy(k => k.Key, StringComparer.Ordinal).ToDictionary(k => k.Key, v => v.Value)
         };
-        return JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
+        return JsonSerializer.Serialize(payload, IndentedJsonOptions);
     }
 }

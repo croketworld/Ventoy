@@ -52,6 +52,9 @@ public sealed record ParsedCommand
     public long ReservedSpaceMb { get; init; }
     public bool Align4Kb { get; init; } = true;
     public bool SecureBoot { get; init; } = true;
+
+    /// <summary>Gets the boot menu that is written.</summary>
+    public BootMenu BootMenu { get; init; }
     public string VolumeLabel { get; init; } = "Ventoy";
     public bool AutoConfirm { get; init; }
     public bool DryRun { get; init; }
@@ -118,6 +121,7 @@ public static class CommandLineParser
         long reservedMb = 0;
         bool align4k = true;
         bool secureBoot = true;
+        var bootMenu = BootMenu.Official;
         string label = "Ventoy";
         bool autoConfirm = false;
         bool dryRun = false;
@@ -406,6 +410,13 @@ public static class CommandLineParser
                     secureBoot = false;
                     break;
 
+                case "--BOOT-MENU":
+                    var menuName = NextValue()?.ToUpperInvariant();
+                    if (menuName == "OFFICIAL") bootMenu = BootMenu.Official;
+                    else if (menuName == "CROKETWORLD") bootMenu = BootMenu.CroketWorld;
+                    else return Error($"Invalid --boot-menu value '{menuName}'. Use 'official' or 'croketworld'.", lang);
+                    break;
+
                 case "--LABEL":
                     label = NextValue() ?? "Ventoy";
                     break;
@@ -630,6 +641,7 @@ public static class CommandLineParser
             ReservedSpaceMb = reservedMb,
             Align4Kb = align4k,
             SecureBoot = secureBoot,
+            BootMenu = bootMenu,
             VolumeLabel = label,
             AutoConfirm = autoConfirm,
             DryRun = dryRun,

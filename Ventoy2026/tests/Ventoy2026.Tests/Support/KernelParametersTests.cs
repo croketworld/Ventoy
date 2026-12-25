@@ -1,4 +1,5 @@
 using Ventoy2026.SupportIso;
+using Xunit;
 
 namespace Ventoy2026.Tests.Support;
 

@@ -185,7 +185,7 @@ public sealed class IsoCatalogAndLocalizationTests : IDisposable
         var drive = new UsbDriveInfo
         {
             DevicePath = "/dev/sdb",
-            DriveLetterOrMount = "E:",
+            DriveLetterOrMount = "/dev/sdb",
             Name = "USB",
             IsVentoyInstalled = true
         };

@@ -24,7 +24,8 @@ public sealed class VentoyOrchestrator
         IVentoyBackend? backend = null,
         IVentoyImageManager? imageManager = null,
         IUnattendedService? unattended = null,
-        IIsoCatalogService? isoCatalog = null)
+        IIsoCatalogService? isoCatalog = null,
+        BootMenu bootMenu = BootMenu.Official)
     {
         Localization = localization ?? new LocalizationService();
         DriveDetector = driveDetector ?? CreatePlatformDetector();
@@ -33,7 +34,7 @@ public sealed class VentoyOrchestrator
             Localization,
             DriveDetector,
             runner,
-            VentoyPackage.Find(Environment.GetEnvironmentVariable("VENTOY_HOME"), AppContext.BaseDirectory),
+            VentoyPackage.Find(Environment.GetEnvironmentVariable("VENTOY_HOME"), AppContext.BaseDirectory, bootMenu),
             OperatingSystem.IsWindows(),
             LinuxDriveDetector.IsInstalled);
         ImageManager = imageManager ?? new VentoyImageManager(Localization);

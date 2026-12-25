@@ -246,6 +246,7 @@ rm -rf $tmpdir
 mkdir -p $tmpdir/boot
 mkdir -p $tmpdir/ventoy
 echo $curver > $tmpdir/ventoy/version
+echo $curver > $tmpdir/ventoy/croketworld
 dd if=$LOOP of=$tmpdir/boot/boot.img bs=1 count=512  status=none
 dd if=$LOOP of=$tmpdir/boot/core.img bs=512 count=2047 skip=1 status=none
 xz --check=crc32 $tmpdir/boot/core.img

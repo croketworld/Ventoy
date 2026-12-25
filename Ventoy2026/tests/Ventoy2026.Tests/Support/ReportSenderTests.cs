@@ -1,6 +1,7 @@
 using System.Net;
 using Ventoy2026.SupportIso;
 using Ventoy2026.Tests.Installation;
+using Xunit;
 
 namespace Ventoy2026.Tests.Support;
 

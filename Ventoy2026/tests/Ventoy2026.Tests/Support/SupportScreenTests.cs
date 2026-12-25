@@ -1,6 +1,7 @@
 using System.Net;
 using Ventoy2026.SupportIso;
 using Ventoy2026.Tests.Installation;
+using Xunit;
 
 namespace Ventoy2026.Tests.Support;
 
@@ -39,6 +40,21 @@ public sealed class SupportScreenTests
 
         Assert.Contains("error 401", screen, StringComparison.Ordinal);
         Assert.Contains("ni se guarda", screen, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WithoutSender_OnlyShowsWhereToWriteIt()
+    {
+        using var input = new StringReader("1\nNo arranca\n\n");
+        using var output = new StringWriter();
+
+        await new SupportScreen(input, output, new SupportTexts(spanish: true), sender: null).RunAsync("1.1.19", Online);
+
+        var screen = output.ToString();
+        Assert.Contains("Ventoy 1.1.19 - Una imagen no arranca", screen, StringComparison.Ordinal);
+        Assert.Contains("https://support.croket.tech", screen, StringComparison.Ordinal);
+        Assert.DoesNotContain("Correo", screen, StringComparison.Ordinal);
+        Assert.DoesNotContain("Enviar", screen, StringComparison.Ordinal);
     }
 
     [Fact]

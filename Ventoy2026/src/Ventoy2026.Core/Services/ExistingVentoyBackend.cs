@@ -145,7 +145,7 @@ public sealed partial class ExistingVentoyBackend(
         var missing = package.MissingFile ?? (installer is null || !File.Exists(installer) ? "Ventoy2Disk" : null);
         if (missing is not null)
         {
-            return OperationResult.Fail(loc.T("install.package_incomplete", package.Folder, missing), 2);
+            return OperationResult.Fail(loc.T(package.Menu == BootMenu.CroketWorld ? "install.croket_menu_incomplete" : "install.package_incomplete", package.Folder, missing), 2);
         }
 
         var drives = await detector.GetConnectedUsbDrivesAsync(cancellationToken).ConfigureAwait(false);

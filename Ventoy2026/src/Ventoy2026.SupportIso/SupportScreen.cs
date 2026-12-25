@@ -2,12 +2,12 @@ using System.Globalization;
 
 namespace Ventoy2026.SupportIso;
 
-/// <summary>Asks what happened and sends it, only if the user says so.</summary>
+/// <summary>Asks what happened and shows the report or, if there is a sender and the user says so, sends it.</summary>
 /// <param name="input">Keyboard.</param>
 /// <param name="output">Screen.</param>
 /// <param name="texts">Texts.</param>
-/// <param name="sender">Sends the report.</param>
-internal sealed class SupportScreen(TextReader input, TextWriter output, SupportTexts texts, ReportSender sender)
+/// <param name="sender">Sends the report. Without it, the report is only shown.</param>
+internal sealed class SupportScreen(TextReader input, TextWriter output, SupportTexts texts, ReportSender? sender)
 {
     /// <summary>Shows the screen until the user ends.</summary>
     /// <param name="version">Version of Ventoy, or null.</param>
@@ -26,7 +26,7 @@ internal sealed class SupportScreen(TextReader input, TextWriter output, Support
 
         var title = AskProblem();
         var description = Ask(texts.AskDescription);
-        var contact = Ask(texts.AskContact);
+        var contact = sender is null ? null : Ask(texts.AskContact);
         var report = SupportReport.Create(version, title, description, contact, machine);
 
         Write(string.Empty);
@@ -45,6 +45,11 @@ internal sealed class SupportScreen(TextReader input, TextWriter output, Support
 
     private async Task<bool> TrySendAsync(SupportReport report, bool hasNetwork)
     {
+        if (sender is null)
+        {
+            return false;
+        }
+
         if (!hasNetwork)
         {
             Write(texts.NoNetwork);

@@ -257,6 +257,7 @@ public sealed class LocalizationService
         ["install.invalid.label"] = "La etiqueta puede tener hasta 11 letras sin acentos, números, guiones y guiones bajos, sin espacios.",
         ["install.missing_tool"] = "Falta el programa {0}, necesario para ese formato. Instálalo y vuelve a intentarlo. No se ha escrito nada.",
         ["install.package_incomplete"] = "La carpeta {0} no tiene la versión oficial de Ventoy completa (falta {1}). Descárgala de https://www.ventoy.net, descomprímela e indica su carpeta en la variable VENTOY_HOME.",
+        ["install.croket_menu_incomplete"] = "La carpeta {0} no tiene el menú de arranque de CroketWorld completo (falta {1}). Usa --boot-menu official o indica la carpeta correcta en la variable VENTOY_HOME.",
         ["install.needs_admin"] = "Hacen falta permisos de administrador. Abre la aplicación como administrador y vuelve a intentarlo.",
         ["install.exit_code"] = "el instalador de Ventoy ha terminado con el código {0}",
         ["install.format_failed"] = "Ventoy está instalado, pero {0} no ha podido dar el formato elegido: {1}",
@@ -387,6 +388,7 @@ COMANDOS DE LÍNEA DE ARGUMENTOS:
       Instala Ventoy en el pendrive especificado.
       Opciones:
         --partition <mbr|gpt>           Tipo de partición (por defecto: mbr)
+        --boot-menu <official|croketworld>  Menú de arranque, también en update (por defecto: official)
         --fs <exfat|ntfs|fat32|udf|...> Sistema de archivos (por defecto: exfat)
         --cluster <default|2kb..32mb>   Tamaño de clúster; solo en Linux con exFAT, NTFS o FAT32
         --reserve <1gb|512mb>           Espacio reservado al final del disco
@@ -551,6 +553,7 @@ EJEMPLOS:
         ["install.invalid.label"] = "The label can have up to 11 plain letters, digits, hyphens and underscores, without spaces.",
         ["install.missing_tool"] = "The program {0}, needed for that format, is missing. Install it and try again. Nothing was written.",
         ["install.package_incomplete"] = "The folder {0} does not have the complete official release of Ventoy ({1} is missing). Download it from https://www.ventoy.net, unpack it and set its folder in the variable VENTOY_HOME.",
+        ["install.croket_menu_incomplete"] = "The folder {0} does not have the complete boot menu of CroketWorld ({1} is missing). Use --boot-menu official, or set the right folder in the variable VENTOY_HOME.",
         ["install.needs_admin"] = "Administrator permission is needed. Open the application as administrator and try again.",
         ["install.exit_code"] = "the Ventoy installer ended with code {0}",
         ["install.format_failed"] = "Ventoy is installed, but {0} could not apply the chosen format: {1}",
@@ -681,6 +684,7 @@ COMMAND-LINE ARGUMENTS:
       Installs Ventoy onto the selected USB drive.
       Options:
         --partition <mbr|gpt>           Partition style (default: mbr)
+        --boot-menu <official|croketworld>  Boot menu, also in update (default: official)
         --fs <exfat|ntfs|fat32|udf|...> Filesystem format (default: exfat)
         --cluster <default|2kb..32mb>   Cluster size; only on Linux with exFAT, NTFS or FAT32
         --reserve <1gb|512mb>           Preserve space at the end of the disk

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Ventoy2026.Cli.Cli;
 using Ventoy2026.Core.Localization;
 using Ventoy2026.Core.Models;
 using Ventoy2026.Core.Services;
@@ -220,6 +221,33 @@ public sealed class BackendTests : IDisposable
         Assert.Null(package.MissingFile);
         Assert.EndsWith(Path.Combine("altexe", "Ventoy2Disk_ARM64.exe"), package.FindWindowsInstaller(Architecture.Arm64), StringComparison.Ordinal);
         Assert.Null(package.FindWindowsInstaller(Architecture.X86));
+    }
+
+    [Fact]
+    public async Task OurBootMenu_IsNeverTakenFromTheOfficialPackage()
+    {
+        var package = VentoyPackage.Find(null, _folder, BootMenu.CroketWorld);
+        Assert.Equal(Path.Combine(_folder, "INSTALL-CroketWorld"), package.Folder);
+
+        var runner = new FakeRunner(_ => throw new InvalidOperationException());
+        package = VentoyPackage.Find(_folder, "other", BootMenu.CroketWorld);
+        var result = await new ExistingVentoyBackend(_loc, new FakeDetector(_drive), runner, package, isWindows: true, _ => true).InstallAsync(Options());
+        Assert.False(result.Success);
+        Assert.Equal(_loc.T("install.croket_menu_incomplete", _folder, Path.Combine("ventoy", "croketworld")), result.Message);
+        Assert.Empty(runner.Requests);
+
+        await File.WriteAllTextAsync(Path.Combine(_folder, "ventoy", "croketworld"), "1.1.19");
+        Assert.Null(package.MissingFile);
+    }
+
+    [Theory]
+    [InlineData(new string[0], BootMenu.Official)]
+    [InlineData(new[] { "--boot-menu", "official" }, BootMenu.Official)]
+    [InlineData(new[] { "--boot-menu", "CroketWorld" }, BootMenu.CroketWorld)]
+    public void TheOfficialBootMenuIsTheDefault(string[] options, BootMenu expected)
+    {
+        Assert.Equal(expected, CommandLineParser.Parse(["install", "--drive", "E:", .. options]).BootMenu);
+        Assert.Equal(CliCommandKind.Error, CommandLineParser.Parse(["install", "--drive", "E:", "--boot-menu", "mine"]).Kind);
     }
 
     [Theory]

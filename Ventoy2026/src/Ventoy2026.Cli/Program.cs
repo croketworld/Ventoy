@@ -28,7 +28,7 @@ if (!string.IsNullOrWhiteSpace(parsed.LanguageOverride))
     localization.TrySetLanguage(parsed.LanguageOverride);
 }
 
-var orchestrator = new VentoyOrchestrator(localization);
+var orchestrator = new VentoyOrchestrator(localization, bootMenu: parsed.BootMenu);
 
 // Closing in the middle of a write would leave the drive broken and the installer working on its own.
 Console.CancelKeyPress += (_, eventArgs) =>

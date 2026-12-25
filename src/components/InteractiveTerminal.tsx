@@ -25,7 +25,8 @@ import {
   getDriveLetter,
   isSupportedImageFile,
   normalizeVentoyPath,
-  parseReservedSpaceToMb
+  parseReservedSpaceToMb,
+  generateUnattendedPassword
 } from '../types/ventoy';
 import { LATEST_VENTOY_VERSION, STRINGS } from '../data/localization';
 
@@ -155,7 +156,7 @@ export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({
   const [unatOsFamily, setUnatOsFamily] = useState<UnattendedOsFamily>('win11');
   const [unatHost, setUnatHost] = useState<string>('CROKET-PC');
   const [unatUser, setUnatUser] = useState<string>('croket');
-  const [unatPass, setUnatPass] = useState<string>('ChangeMe2026!');
+  const [unatPass, setUnatPass] = useState<string>('');
   const [unatLocale, setUnatLocale] = useState<string>('es-ES');
   const [unatKb, setUnatKb] = useState<string>('es');
   const [unatPreviewScript, setUnatPreviewScript] = useState<string | null>(null);
@@ -954,7 +955,7 @@ export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({
 
       case 'unattended_pass': {
         if (val === '0') { setScreen('unattended_user'); return; }
-        setUnatPass(val || 'ChangeMe2026!');
+        setUnatPass(val);
         setScreen('unattended_locale');
         break;
       }
@@ -982,13 +983,14 @@ export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({
 
         const bypassWin11 = unatOsFamily === 'win11' ? isYes : false;
         const enableSsh = unatOsFamily !== 'win11' && unatOsFamily !== 'win10' ? isYes : false;
+        const password = unatPass || generateUnattendedPassword();
         const scriptPath = buildUnattendedScriptPath(unatIsoPath, unatOsFamily);
         const scriptContent = generateUnattendedScript({
           imagePath: unatIsoPath,
           osFamily: unatOsFamily,
           computerName: unatHost,
           username: unatUser,
-          password: unatPass,
+          password,
           locale: unatLocale,
           keyboard: unatKb,
           bypassWin11,
@@ -1001,7 +1003,7 @@ export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({
           scriptPath,
           computerName: unatHost,
           username: unatUser,
-          password: unatPass,
+          password,
           locale: unatLocale,
           keyboard: unatKb,
           bypassWin11,
@@ -1014,7 +1016,7 @@ export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({
           entry
         ];
         onUpdateDriveUnattended(managedDrive.id, nextList);
-        setInfoMsg(`${t.unatCreated} (${scriptPath})`);
+        setInfoMsg(`${t.unatCreated} (${scriptPath})${unatPass ? '' : `. ${t.unatGeneratedPass} ${password}`}`);
         setScreen('unattended_hub');
         break;
       }

@@ -63,6 +63,18 @@ export interface UnattendedConfig {
   scriptContent: string;
 }
 
+/** Random password for the demo's templates; it never falls back to a fixed one. */
+export function generateUnattendedPassword(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  const limit = 256 - (256 % alphabet.length);
+  let result = '';
+  while (result.length < 20) {
+    const [byte] = crypto.getRandomValues(new Uint8Array(1));
+    if (byte < limit) result += alphabet[byte % alphabet.length];
+  }
+  return result;
+}
+
 export const UNATTENDED_OS_LABELS: Record<UnattendedOsFamily, string> = {
   win11: 'Windows 11 (autounattend.xml)',
   win10: 'Windows 10 (autounattend.xml)',
@@ -335,7 +347,7 @@ autoinstall:
     password: "$6$ventoy2026$replace-with-mkpasswd-hash"
   ssh:
     install-server: ${cfg.enableSsh ? 'true' : 'false'}
-    allow-pw: true
+    allow-pw: ${cfg.enableSsh ? 'true' : 'false'}
   storage:
     layout:
       name: lvm

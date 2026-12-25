@@ -76,6 +76,7 @@ public sealed partial class MainForm
 
     private void ApplyLocalization()
     {
+        _txtUnattendedPass.PlaceholderText = IsEs ? "Vacía: se genera una aleatoria" : "Empty: a random one is generated";
         Text = _loc.T("app.title");
         _lblTitle.Text = _loc.T("app.title");
         _lnkWebsite.Text = _loc.T("app.url");

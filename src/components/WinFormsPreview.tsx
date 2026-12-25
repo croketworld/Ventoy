@@ -35,7 +35,8 @@ import {
   getDriveLetter,
   isSupportedImageFile,
   normalizeVentoyPath,
-  parseReservedSpaceToMb
+  parseReservedSpaceToMb,
+  generateUnattendedPassword
 } from '../types/ventoy';
 import { LATEST_VENTOY_VERSION, STRINGS } from '../data/localization';
 import { CatalogAndTranslationsPanel } from './CatalogAndTranslationsPanel';
@@ -117,7 +118,7 @@ export const WinFormsPreview: React.FC<WinFormsPreviewProps> = ({
   const [unatOs, setUnatOs] = useState<UnattendedOsFamily>('win11');
   const [unatHost, setUnatHost] = useState('CROKET-PC');
   const [unatUser, setUnatUser] = useState('croket');
-  const [unatPass, setUnatPass] = useState('ChangeMe2026!');
+  const [unatPass, setUnatPass] = useState('');
   const [unatLocale, setUnatLocale] = useState(isEs ? 'es-ES' : 'en-GB');
   const [unatKb, setUnatKb] = useState(isEs ? 'es' : 'gb');
   const [unatKey, setUnatKey] = useState('');
@@ -488,7 +489,7 @@ export const WinFormsPreview: React.FC<WinFormsPreviewProps> = ({
       osFamily: unatOs,
       computerName: unatHost.trim() || 'CROKET-PC',
       username: unatUser.trim() || 'croket',
-      password: unatPass || 'ChangeMe2026!',
+      password: unatPass || generateUnattendedPassword(),
       locale: unatLocale.trim() || 'es-ES',
       keyboard: unatKb.trim() || 'es',
       productKey: unatKey.trim() || undefined,
@@ -521,7 +522,7 @@ export const WinFormsPreview: React.FC<WinFormsPreviewProps> = ({
     }
     setProgressError(false);
     setProgressPct(100);
-    setStageText(`${dryRun ? '[DRY-RUN] ' : ''}${t.unatCreated} (${entry.scriptPath})`);
+    setStageText(`${dryRun ? '[DRY-RUN] ' : ''}${t.unatCreated} (${entry.scriptPath})${unatPass || dryRun ? '' : `. ${t.unatGeneratedPass} ${entry.password}`}`);
   };
 
   const handleRemoveUnattended = (imagePath: string) => {
@@ -1132,6 +1133,7 @@ export const WinFormsPreview: React.FC<WinFormsPreviewProps> = ({
                   <input
                     type="text"
                     value={unatPass}
+                    placeholder={isEs ? 'Vacía: se genera una aleatoria' : 'Empty: a random one is generated'}
                     onChange={e => setUnatPass(e.target.value)}
                     className="w-full rounded border border-[#243040] bg-[#131C27] px-3 py-1.5 font-mono text-xs text-white focus:border-cyan-400 focus:outline-none"
                   />

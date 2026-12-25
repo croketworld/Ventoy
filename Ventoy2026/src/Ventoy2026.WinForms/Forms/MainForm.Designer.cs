@@ -484,7 +484,7 @@ public sealed partial class MainForm
 
         StyleTextBox(_txtUnattendedHost, "CROKET-PC");
         StyleTextBox(_txtUnattendedUser, "croket");
-        StyleTextBox(_txtUnattendedPass, "ChangeMe2026!");
+        StyleTextBox(_txtUnattendedPass, string.Empty);
         _txtUnattendedPass.UseSystemPasswordChar = true;
         StyleTextBox(_txtUnattendedLocale, "es-ES");
         StyleTextBox(_txtUnattendedKb, "es");

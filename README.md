@@ -113,10 +113,12 @@ ventoy2026 menu order --drive E: --images "/win11.iso,/ubuntu.iso" --default "/w
 ventoy2026 catalog download --drive E: --ids debian-12-netinst
 
 # Preparar una instalación desatendida
-ventoy2026 unattended create --drive E: --image /win11.iso --os win11 --user ana --password "UnaClaveTuya" --no-ssh
+ventoy2026 unattended create --drive E: --image /win11.iso --os win11 --user ana --no-ssh
 ```
 
-`ventoy2026 --help` muestra todas las opciones. En las instalaciones desatendidas, pon siempre tu contraseña: si no lo haces se usa una conocida, y SSH queda activado salvo que añadas `--no-ssh`.
+`ventoy2026 --help` muestra todas las opciones. En las instalaciones desatendidas puedes poner tu contraseña con `--password`. Si no, se genera una aleatoria y se muestra una sola vez: apúntala. En Linux, SSH queda activado salvo que añadas `--no-ssh`.
+
+La contraseña se guarda en el pendrive, dentro de la plantilla: en Windows, Debian y Fedora, sin cifrar. Quien tenga el pendrive puede leerla, así que cámbiala después de instalar.
 
 <a id="es-pruebas"></a>
 
@@ -271,10 +273,12 @@ ventoy2026 menu order --drive E: --images "/win11.iso,/ubuntu.iso" --default "/w
 ventoy2026 catalog download --drive E: --ids debian-12-netinst
 
 # Prepare an unattended installation
-ventoy2026 unattended create --drive E: --image /win11.iso --os win11 --user anna --password "YourOwnPassword" --no-ssh
+ventoy2026 unattended create --drive E: --image /win11.iso --os win11 --user anna --no-ssh
 ```
 
-`ventoy2026 --help` lists every option. For unattended installations, always set your own password: otherwise a well-known one is used, and SSH is enabled unless you add `--no-ssh`.
+`ventoy2026 --help` lists every option. For unattended installations, you can set your own password with `--password`. Otherwise, a random one is generated and shown only once: write it down. On Linux, SSH is enabled unless you add `--no-ssh`.
+
+The password is saved on the USB drive, inside the template: unencrypted for Windows, Debian and Fedora. Anyone who has the drive can read it, so change it after installing.
 
 <a id="en-testing"></a>
 

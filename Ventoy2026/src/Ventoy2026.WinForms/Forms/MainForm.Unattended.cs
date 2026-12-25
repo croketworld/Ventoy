@@ -113,7 +113,7 @@ public sealed partial class MainForm
             OsFamily = GetSelectedUnattendedFamily(),
             ComputerName = string.IsNullOrWhiteSpace(_txtUnattendedHost.Text) ? "CROKET-PC" : _txtUnattendedHost.Text.Trim(),
             Username = string.IsNullOrWhiteSpace(_txtUnattendedUser.Text) ? "croket" : _txtUnattendedUser.Text.Trim(),
-            Password = string.IsNullOrWhiteSpace(_txtUnattendedPass.Text) ? "ChangeMe2026!" : _txtUnattendedPass.Text,
+            Password = string.IsNullOrWhiteSpace(_txtUnattendedPass.Text) ? string.Empty : _txtUnattendedPass.Text,
             Locale = string.IsNullOrWhiteSpace(_txtUnattendedLocale.Text) ? "es-ES" : _txtUnattendedLocale.Text.Trim(),
             KeyboardLayout = string.IsNullOrWhiteSpace(_txtUnattendedKb.Text) ? "es" : _txtUnattendedKb.Text.Trim(),
             ProductKey = string.IsNullOrWhiteSpace(_txtUnattendedKey.Text) ? null : _txtUnattendedKey.Text.Trim(),
@@ -125,6 +125,17 @@ public sealed partial class MainForm
     private void ShowGeneratedUnattendedPreview()
     {
         var profile = BuildProfileFromForm();
+        if (UnattendedPassword.IsPubliclyKnown(profile.Password))
+        {
+            ShowOperationOutcome(OperationResult.Fail(_loc.T("unattended.error.known_password")));
+            return;
+        }
+        if (profile.Password.Length == 0)
+        {
+            // The real one is generated, and shown once, when the installation is created.
+            profile = profile with { Password = IsEs ? "SE-GENERA-AL-CREAR" : "GENERATED-ON-CREATE" };
+        }
+
         var generator = new UnattendedService(_loc);
         var content = generator.GenerateScriptContent(profile);
 

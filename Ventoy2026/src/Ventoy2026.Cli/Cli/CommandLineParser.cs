@@ -61,7 +61,7 @@ public sealed record ParsedCommand
     public UnattendedOsFamily UnattendedOsFamily { get; init; } = UnattendedOsFamily.Windows11;
     public string ComputerName { get; init; } = "CROKET-PC";
     public string Username { get; init; } = "croket";
-    public string Password { get; init; } = "ChangeMe2026!";
+    public string Password { get; init; } = string.Empty;
     public string Locale { get; init; } = "es-ES";
     public string KeyboardLayout { get; init; } = "es";
     public string TimeZone { get; init; } = "Romance Standard Time";
@@ -122,7 +122,7 @@ public static class CommandLineParser
         var unattendedOs = UnattendedOsFamily.Windows11;
         string computerName = "CROKET-PC";
         string username = "croket";
-        string password = "ChangeMe2026!";
+        string password = string.Empty;
         string locale = "es-ES";
         string keyboardLayout = "es";
         string timeZone = "Romance Standard Time";
@@ -462,7 +462,9 @@ public static class CommandLineParser
 
                 case "--PASSWORD":
                 case "--PASS":
-                    password = NextValue() ?? "ChangeMe2026!";
+                    // Without a value, do not take the next option as the password: one is generated instead.
+                    var hasPasswordValue = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal);
+                    password = hasPasswordValue ? args[++i] : string.Empty;
                     break;
 
                 case "--LOCALE":

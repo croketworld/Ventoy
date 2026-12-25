@@ -349,7 +349,6 @@ public sealed class VentoyCliClient
             "--os", osToken,
             "--hostname", profile.ComputerName,
             "--user", profile.Username,
-            "--password", profile.Password,
             "--locale", profile.Locale,
             "--keyboard", profile.KeyboardLayout,
             "--timeout", Math.Max(0, profile.TimeoutSeconds).ToString(CultureInfo.InvariantCulture),
@@ -357,6 +356,11 @@ public sealed class VentoyCliClient
             "--lang", lang
         };
 
+        if (!string.IsNullOrWhiteSpace(profile.Password))
+        {
+            args.Add("--password");
+            args.Add(profile.Password);
+        }
         if (!string.IsNullOrWhiteSpace(profile.ProductKey))
         {
             args.Add("--product-key");

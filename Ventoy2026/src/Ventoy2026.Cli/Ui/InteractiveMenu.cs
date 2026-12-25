@@ -1214,7 +1214,6 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         if (string.IsNullOrWhiteSpace(username)) username = "croket";
 
         var password = ConsoleRenderer.ReadPrompt(loc.T("unattended.prompt_pass"));
-        if (string.IsNullOrWhiteSpace(password)) password = "ChangeMe2026!";
 
         var locale = ConsoleRenderer.ReadPrompt(loc.T("unattended.prompt_locale"));
         if (string.IsNullOrWhiteSpace(locale)) locale = defaultLocale;
@@ -1263,6 +1262,10 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         Console.WriteLine();
         if (result.Success) ConsoleRenderer.WriteSuccess(result.Message);
         else ConsoleRenderer.WriteError(result.Message);
+        if (result.GeneratedPassword is not null)
+        {
+            ConsoleRenderer.WriteWarning(loc.T("unattended.generated_password", result.GeneratedPassword));
+        }
 
         ui.WaitForEnter();
     }

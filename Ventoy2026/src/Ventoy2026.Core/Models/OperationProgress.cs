@@ -32,6 +32,9 @@ public sealed record OperationResult
     public string? CommandExecuted { get; init; }
     public int ExitCode { get; init; }
 
+    /// <summary>Random password created by this operation. It is only reported here, once.</summary>
+    public string? GeneratedPassword { get; init; }
+
     public OperationResult() { }
 
     public OperationResult(

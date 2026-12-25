@@ -10,7 +10,8 @@ import {
   type VentoyMenuConfig,
   buildUnattendedScriptPath,
   generateUnattendedScript,
-  getDriveLetter
+  getDriveLetter,
+  generateUnattendedPassword
 } from './types/ventoy';
 import { LATEST_VENTOY_VERSION, STRINGS, detectBrowserLanguage } from './data/localization';
 import { InteractiveTerminal } from './components/InteractiveTerminal';
@@ -27,6 +28,8 @@ const DEFAULT_MENU_CONFIG: VentoyMenuConfig = {
   timeoutSec: 0,
   menuMode: 'list'
 };
+
+const SAMPLE_PASSWORD = generateUnattendedPassword();
 
 const INITIAL_DRIVES: SimulatedUsbDrive[] = [
   {
@@ -78,7 +81,7 @@ const INITIAL_DRIVES: SimulatedUsbDrive[] = [
         scriptPath: buildUnattendedScriptPath('/Windows11_24H2_Spanish_x64.iso', 'win11'),
         computerName: 'CROKET-WS01',
         username: 'croket',
-        password: 'ChangeMe2026!',
+        password: SAMPLE_PASSWORD,
         locale: 'es-ES',
         keyboard: 'es',
         bypassWin11: true,
@@ -89,7 +92,7 @@ const INITIAL_DRIVES: SimulatedUsbDrive[] = [
           osFamily: 'win11',
           computerName: 'CROKET-WS01',
           username: 'croket',
-          password: 'ChangeMe2026!',
+          password: SAMPLE_PASSWORD,
           locale: 'es-ES',
           keyboard: 'es',
           bypassWin11: true,

@@ -86,6 +86,7 @@ public sealed class UnattendedServiceTests : IDisposable
         {
             TargetImagePath = "/Win10.iso",
             OsFamily = UnattendedOsFamily.Windows10,
+            Password = "Una-Clave-De-Prueba-7",
             BypassWin11Requirements = true
         };
 
@@ -110,6 +111,7 @@ public sealed class UnattendedServiceTests : IDisposable
             OsFamily = family,
             ComputerName = "lab-node",
             Username = "croket",
+            Password = "Una-Clave-De-Prueba-7",
             Locale = "es-ES",
             KeyboardLayout = "es",
             EnableSsh = true,

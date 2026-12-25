@@ -62,8 +62,10 @@ public sealed class LinuxDriveDetector(IProcessRunner runner, Func<string, bool>
         ReadText(device, "type") == "disk"
         && ReadText(device, "path") is not null
         && ReadSize(device) > 0
-        && (ReadText(device, "tran") == "usb" || IsRemovable(device))
+        && (IsConnectedByUsb(device) || IsRemovable(device))
         && !HoldsTheSystem(device);
+
+    private static bool IsConnectedByUsb(JsonElement device) => ReadText(device, "tran") == "usb";
 
     private static bool HoldsTheSystem(JsonElement device) =>
         SystemMounts.Contains(ReadText(device, "mountpoint")) || GetChildren(device).Exists(HoldsTheSystem);
@@ -78,6 +80,7 @@ public sealed class LinuxDriveDetector(IProcessRunner runner, Func<string, bool>
         return new UsbDriveInfo
         {
             DevicePath = path,
+            IsUsb = IsConnectedByUsb(device),
             HardwareId = HardwareIdentity.Clean($"{ReadText(device, "wwn")}|{ReadText(device, "serial")}"),
             DriveLetterOrMount = path,
             Name = ReadText(device, "model") ?? "USB Storage Device",

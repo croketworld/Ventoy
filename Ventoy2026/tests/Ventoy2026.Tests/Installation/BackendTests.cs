@@ -178,6 +178,23 @@ public sealed class BackendTests : IDisposable
     }
 
     [Fact]
+    public async Task ADriveWithoutUniqueIdentifier_IsCheckedAgainJustBeforeWriting()
+    {
+        var chosen = _drive with { HardwareId = "|S1", IsUsb = true };
+        foreach (var found in new[] { chosen with { HardwareId = "U|S1" }, chosen with { HardwareId = "|S2" }, chosen with { HardwareId = "|" }, chosen with { IsUsb = false }, chosen with { Name = "Other" }, chosen with { SizeBytes = 1 } })
+        {
+            var runner = new FakeRunner(_ => throw new InvalidOperationException());
+            var backend = Backend(runner, isWindows: false, new FakeDetector(found));
+            Assert.Equal(_loc.T("drive.changed", "X:"), (await backend.InstallAsync(Options() with { TargetDrive = chosen })).Message);
+            Assert.Equal(_loc.T("drive.changed", "X:"), (await backend.UpdateAsync(chosen)).Message);
+            Assert.Empty(runner.Requests);
+        }
+
+        var writes = new FakeRunner(_ => new ProcessOutcome(0, Finished, string.Empty));
+        Assert.True((await Backend(writes, isWindows: false, new FakeDetector(chosen)).InstallAsync(Options() with { TargetDrive = chosen })).Success);
+    }
+
+    [Fact]
     public async Task APreviewShowsTheRealCommandAndRunsNothing()
     {
         var runner = new FakeRunner(_ => throw new InvalidOperationException());

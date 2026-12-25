@@ -67,6 +67,7 @@ public sealed class WindowsDriveDetector(IProcessRunner runner) : IDriveDetector
         {
             DevicePath = $@"\\.\PhysicalDrive{number}",
             PhysicalDriveNumber = number,
+            IsUsb = true,
             HardwareId = HardwareIdentity.Clean(ReadText(disk, "HardwareId")),
             DriveLetterOrMount = letter ?? $"Disk {number}",
             Name = ReadText(disk, "FriendlyName") ?? $"USB Disk {number}",

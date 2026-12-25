@@ -90,7 +90,7 @@ public sealed partial class MainForm
             return;
         }
 
-        if (!HardwareIdentity.HasUniqueId(drive.HardwareId))
+        if (!ChosenDrive.CanIdentify(drive))
         {
             MessageBox.Show(this, _loc.T("drive.unidentified", drive.DriveLetterOrMount), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;

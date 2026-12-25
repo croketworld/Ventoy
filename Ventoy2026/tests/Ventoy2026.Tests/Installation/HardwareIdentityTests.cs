@@ -65,6 +65,42 @@ public sealed class HardwareIdentityTests
         Assert.Equal(expected, new ChosenDrive(wanted, model, size).Matches(Drive(Unique + "|")));
 
     [Theory]
+    [InlineData("|S1", "|S1", "Stick", 64000L, true)]
+    [InlineData("|S1", "|S1\u0006", "Stick", 64000L, true)]
+    [InlineData("|S1", "|S2", "Stick", 64000L, false)]
+    [InlineData("|S", "|S1", "Stick", 64000L, false)]
+    [InlineData("|s1", "|S1", "Stick", 64000L, false)]
+    [InlineData("S1", "|S1", "Stick", 64000L, false)]
+    [InlineData("|S1", "|S1", "Stick 2", 64000L, false)]
+    [InlineData("|S1", "|S1", "Stick", 64001L, false)]
+    [InlineData("|S1", "|S1", null, 64000L, false)]
+    [InlineData("|S1", "|S1", "Stick", null, false)]
+    [InlineData("|S1", "U|S1", "Stick", 64000L, false)]
+    [InlineData("U|S1", "|S1", "Stick", 64000L, false)]
+    [InlineData("|", "|S1", "Stick", 64000L, false)]
+    [InlineData("|S1", "|", "Stick", 64000L, false)]
+    [InlineData("|\u0006", "|\u0006", "Stick", 64000L, false)]
+    public void WithoutUniqueIdentifier_TheSerialNumberTheModelAndTheSizeCount(string wanted, string found, string? model, long? size, bool expected)
+    {
+        Assert.Equal(expected, new ChosenDrive(wanted, model, size).Matches(Drive(found)));
+        Assert.False(new ChosenDrive(wanted, model, size).Matches(Drive(found) with { IsUsb = false }));
+    }
+
+    [Theory]
+    [InlineData("""{"path":"/dev/sdb","tran":"usb","rm":true,"type":"disk","size":64000,"model":"Bob's Stick","serial":"S1","wwn":null}""", @"--hardware-id '|S1' --hardware-model 'Bob'\''s Stick' --hardware-size '64000'")]
+    [InlineData("""{"path":"/dev/sdb","tran":"usb","rm":true,"type":"disk","size":64000,"model":"Stick","serial":"S1","wwn":"U"}""", "--hardware-id 'U|S1'")]
+    [InlineData("""{"path":"/dev/sdb","tran":"usb","rm":true,"type":"disk","size":64000,"model":"Stick"}""", null)]
+    [InlineData("""{"path":"/dev/sdb","tran":"mmc","rm":true,"type":"disk","size":64000,"model":"Card","serial":"S1"}""", null)]
+    [InlineData("""{"path":"/dev/sdb","tran":"usb","rm":true,"type":"disk","size":64000,"model":"A\u001b[2J","serial":"S1"}""", null)]
+    [InlineData("""{"path":"/dev/sdb","tran":"usb","rm":true,"type":"disk","size":64000,"model":"A\u202eB","serial":"S1"}""", null)]
+    [InlineData("""{"path":"/dev/sdb","tran":"usb","rm":true,"type":"disk","size":64000,"model":"--$(reboot)","serial":"S1"}""", "--hardware-id '|S1' --hardware-model '--$(reboot)' --hardware-size '64000'")]
+    public async Task OnLinux_TheListGivesTheOptionsToPaste(string disk, string? expected)
+    {
+        var drives = await new LinuxDriveDetector(Answer($$"""{"blockdevices":[{{disk}}]}"""), _ => false).GetConnectedUsbDrivesAsync();
+        Assert.Equal(expected, ChosenDrive.GetShellArguments(Assert.Single(drives)));
+    }
+
+    [Theory]
     [InlineData("|", "|")]
     [InlineData(null, null)]
     [InlineData(Unique + "|", Kingston)]
@@ -74,6 +110,7 @@ public sealed class HardwareIdentityTests
     [Theory]
     [InlineData(Kingston, 2)]
     [InlineData(Unique + "|", 6)]
+    [InlineData("|0000000005", 6)]
     [InlineData(null, 6)]
     public void TheWindowAsksForTheDriveItShows(string? hardwareId, int count)
     {
@@ -100,10 +137,11 @@ public sealed class HardwareIdentityTests
         Assert.True(drive.IsSameDevice(drive with { HardwareId = Unique + "|0000000005" }));
         Assert.False(drive.IsSameDevice(drive with { HardwareId = Unique + "|0000000006" }));
         Assert.False(drive.IsSameDevice(drive with { HardwareId = "other|0000000005" }));
+        Assert.False(drive.IsSameDevice(drive with { IsUsb = true }));
     }
 
     private static UsbDriveInfo Drive(string? hardwareId) =>
-        new() { DevicePath = "2", DriveLetterOrMount = "E:", Name = "Stick", SizeBytes = 64000, HardwareId = hardwareId };
+        new() { DevicePath = "2", DriveLetterOrMount = "E:", Name = "Stick", SizeBytes = 64000, HardwareId = hardwareId, IsUsb = true };
 
     private static FakeRunner Answer(string output) => new(_ => new ProcessOutcome(0, output, string.Empty));
 }

@@ -154,6 +154,12 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         for (int i = 0; i < drives.Count; i++)
         {
             Console.WriteLine($"  {i + 1}. {drives[i].GetDisplayLabel(installedTag)}");
+
+            // On Linux the options go to a shell. In Windows, the window already gives them.
+            if (drives[i].PhysicalDriveNumber is null && ChosenDrive.GetShellArguments(drives[i]) is { } identity)
+            {
+                Console.WriteLine($"     {identity}");
+            }
         }
         return 0;
     }
@@ -167,12 +173,17 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
             return null;
         }
 
-        if (!HardwareIdentity.HasUniqueId(drive.HardwareId))
+        if (!ChosenDrive.CanIdentify(drive))
         {
             return "drive.unidentified";
         }
 
-        return HardwareIdentity.HasSerial(drive.HardwareId) || chosen.IsComplete ? "drive.changed" : "drive.no_serial";
+        if (chosen.IsComplete || new ChosenDrive(drive.HardwareId).IsComplete)
+        {
+            return "drive.changed";
+        }
+
+        return HardwareIdentity.HasSerial(drive.HardwareId) ? "drive.no_unique_id" : "drive.no_serial";
     }
 
     /// <summary>Asks only if there is somebody to answer. "--yes" does not accept this risk.</summary>

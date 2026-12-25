@@ -207,6 +207,7 @@ public sealed class LocalizationService
         ["drive.changed"] = "{0} ya no es el pendrive que elegiste. No se ha escrito nada. Vuelve a elegirlo.",
         ["drive.unidentified"] = "{0} no da un identificador propio, así que no se puede comprobar que sea el que elegiste. No se ha escrito nada.",
         ["drive.no_serial"] = "{0} no da número de serie. Indica también su modelo y su tamaño con --hardware-model y --hardware-size. No se ha escrito nada.",
+        ["drive.no_unique_id"] = "{0} no da identificador único, solo número de serie. Indica también su modelo y su tamaño con --hardware-model y --hardware-size. No se ha escrito nada.",
         ["drive.scanning"] = "Escaneando pendrives conectados...",
 
         ["update.header"] = "ACTUALIZAR VENTOY",
@@ -408,9 +409,9 @@ COMANDOS DE LÍNEA DE ARGUMENTOS:
         --cluster <default|2kb..32mb>   Tamaño de clúster; solo en Linux con exFAT, NTFS o FAT32
         --reserve <1gb|512mb>           Espacio reservado al final del disco
         --label <nombre>                Etiqueta del volumen; solo en Linux (por defecto: Ventoy)
-        --hardware-id <id>              Escribir solo si el pendrive tiene este identificador (sale en list --json)
-        --hardware-model <modelo>       Modelo del pendrive; hace falta si no da número de serie
-        --hardware-size <bytes>         Tamaño del pendrive en bytes; hace falta si no da número de serie
+        --hardware-id <id>              Escribir solo si el pendrive tiene este identificador (sale en list --json y, en Linux, en list)
+        --hardware-model <modelo>       Modelo del pendrive; hace falta si no da identificador único o número de serie
+        --hardware-size <bytes>         Tamaño del pendrive en bytes; hace falta si no da identificador único o número de serie
         --accept-protection-risk        Seguir sin saber si Windows u otro antivirus lo bloqueará, también en update
         --yes                           Confirmar sin preguntas interactivas
         --dry-run                       Simular el proceso sin escribir en disco
@@ -519,6 +520,7 @@ EJEMPLOS:
         ["drive.changed"] = "{0} is no longer the drive you chose. Nothing was written. Choose it again.",
         ["drive.unidentified"] = "{0} gives no identifier of its own, so there is no way to check that it is the one you chose. Nothing was written.",
         ["drive.no_serial"] = "{0} gives no serial number. Give its model and its size too, with --hardware-model and --hardware-size. Nothing was written.",
+        ["drive.no_unique_id"] = "{0} gives no unique identifier, only a serial number. Give its model and its size too, with --hardware-model and --hardware-size. Nothing was written.",
         ["drive.scanning"] = "Scanning connected USB drives...",
 
         ["update.header"] = "UPDATE VENTOY",
@@ -720,9 +722,9 @@ COMMAND-LINE ARGUMENTS:
         --cluster <default|2kb..32mb>   Cluster size; only on Linux with exFAT, NTFS or FAT32
         --reserve <1gb|512mb>           Preserve space at the end of the disk
         --label <name>                  Volume label; only on Linux (default: Ventoy)
-        --hardware-id <id>              Write only if the drive has this identifier (shown by list --json)
-        --hardware-model <model>        Model of the drive; needed if it gives no serial number
-        --hardware-size <bytes>         Size of the drive in bytes; needed if it gives no serial number
+        --hardware-id <id>              Write only if the drive has this identifier (shown by list --json and, on Linux, by list)
+        --hardware-model <model>        Model of the drive; needed if it gives no unique identifier or serial number
+        --hardware-size <bytes>         Size of the drive in bytes; needed if it gives no unique identifier or serial number
         --accept-protection-risk        Go on without knowing if Windows or another antivirus will block it, also in update
         --yes                           Skip interactive confirmation prompts
         --dry-run                       Simulate operation without writing to disk

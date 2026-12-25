@@ -22,6 +22,9 @@ public sealed record UsbDriveInfo
     /// </summary>
     public string? HardwareId { get; init; }
 
+    /// <summary>Gets a value indicating whether it is connected by USB, and not only removable, like a card.</summary>
+    public bool IsUsb { get; init; }
+
     /// <summary>
     /// Primary drive letter on Windows (e.g., "E:") or block path on Linux (e.g., "/dev/sdb").
     /// </summary>
@@ -77,6 +80,7 @@ public sealed record UsbDriveInfo
         ArgumentNullException.ThrowIfNull(other);
         return DevicePath == other.DevicePath
             && HardwareIdentity.Clean(HardwareId) == HardwareIdentity.Clean(other.HardwareId)
+            && IsUsb == other.IsUsb
             && Name == other.Name
             && SizeBytes == other.SizeBytes;
     }

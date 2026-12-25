@@ -192,7 +192,8 @@ public sealed class CommandLineParserAndExecutorTests
                 IsVentoyInstalled = false
             },
             new() { DevicePath = @"\\.\PhysicalDrive4", PhysicalDriveNumber = 4, DriveLetterOrMount = "H:", Name = "No serial", HardwareId = "U|", SizeBytes = 64000 },
-            new() { DevicePath = @"\\.\PhysicalDrive5", PhysicalDriveNumber = 5, DriveLetterOrMount = "I:", Name = "Nothing", HardwareId = "|", SizeBytes = 64000 }
+            new() { DevicePath = @"\\.\PhysicalDrive5", PhysicalDriveNumber = 5, DriveLetterOrMount = "I:", Name = "Nothing", HardwareId = "|", SizeBytes = 64000, IsUsb = true },
+            new() { DevicePath = "/dev/sdj", DriveLetterOrMount = "/dev/sdj", Name = "No unique", HardwareId = "|S1", SizeBytes = 64000, IsUsb = true }
         };
 
         var fakeBackend = new FakeVentoyBackend();
@@ -265,6 +266,19 @@ public sealed class CommandLineParserAndExecutorTests
         Assert.Equal(0, await executor.ExecuteAsync(CommandLineParser.Parse(["update", "--all", "--json", "--accept-protection-risk"])));
         Assert.Equal((4, 6), (fakeBackend.Installs.Count, fakeBackend.Updates.Count));
         Assert.False(fakeBackend.IsProtectionRiskAccepted);
+
+        // 9. Without a unique identifier, the serial number, the model and the size are needed
+        fakeBackend.NeedsAnswer = false;
+        string[] noUnique = ["install", "--yes", "--json", "--drive", "/dev/sdj", "--hardware-id"];
+        string[] details = ["--hardware-model", "No unique", "--hardware-size", "64000"];
+        foreach (var refused in new string[][] { ["|S1"], ["|S2", .. details], ["U|S1", .. details], ["|", .. details] })
+        {
+            Assert.Equal(2, await executor.ExecuteAsync(CommandLineParser.Parse([.. noUnique, .. refused])));
+        }
+
+        Assert.Equal(4, fakeBackend.Installs.Count);
+        Assert.Equal(0, await executor.ExecuteAsync(CommandLineParser.Parse([.. noUnique, "|S1", .. details])));
+        Assert.Equal(5, fakeBackend.Installs.Count);
     }
 
     private sealed class FakeDriveDetector(IReadOnlyList<UsbDriveInfo> drives) : IDriveDetector

@@ -1,0 +1,29 @@
+# Required: without these the image is useless.
+required usbhid
+required hid_generic
+required xhci_pci
+required ehci_pci
+required e1000
+required e1000e
+required igb
+required r8169
+required tg3
+required virtio_net
+required vmxnet3
+required r8152
+required cdc_ether
+# Optional: older or less common hardware.
+optional ohci_pci
+optional uhci_hcd
+optional igc
+optional ixgbe
+optional bnx2
+optional atlantic
+optional alx
+optional atl1c
+optional sky2
+optional forcedeth
+optional ax88179_178a
+optional cdc_ncm
+optional virtio_pci
+optional simpledrm

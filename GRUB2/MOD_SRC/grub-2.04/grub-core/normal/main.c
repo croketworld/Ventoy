@@ -215,38 +215,67 @@ static const char *croket_compact_banner[] = {
   " [==USB==]  Ventoy by CroketWorld  |  https://croket.tech  |  F8: Support"
 };
 
+#define CROKET_BANNER_LINES \
+  ((int) (sizeof (croket_console_banner) / sizeof (croket_console_banner[0])))
+
+/* The logo needs a wide and tall terminal: otherwise the menu would lose its entries.  */
+#define CROKET_BANNER_MIN_WIDTH 116
+#define CROKET_BANNER_MIN_HEIGHT 40
+
+/* Lines that grub_normal_init_page writes. The menu leaves room for them.  */
+int
+grub_normal_banner_lines (struct grub_term_output *term)
+{
+  if ((int) grub_term_width (term) >= CROKET_BANNER_MIN_WIDTH
+      && (int) grub_term_height (term) >= CROKET_BANNER_MIN_HEIGHT)
+    return CROKET_BANNER_LINES;
+  return 1;
+}
+
+/* Write a line only in TERM: grub_puts_ writes in every active terminal.  */
+static void
+croket_print_line (struct grub_term_output *term, const char *line, int posx, int y)
+{
+  grub_uint32_t *unicode_msg;
+  grub_uint32_t *last_position;
+
+  if (grub_utf8_to_ucs4_alloc (line, &unicode_msg, &last_position) < 0)
+    return;
+
+  grub_term_gotoxy (term, (struct grub_term_coordinate) { posx, y });
+  grub_print_ucs4 (unicode_msg, last_position, 0, 0, term);
+  grub_free (unicode_msg);
+}
+
 /* Initialize the screen.  */
 void
 grub_normal_init_page (struct grub_term_output *term,
 		       int y)
 {
-  int term_width = (int) grub_term_width (term);
+  const char **banner = croket_compact_banner;
+  int lines = grub_normal_banner_lines (term);
+  int width = 0;
+  int posx;
   int i;
 
   grub_term_cls (term);
 
-  if (term_width >= 116)
-    {
-      for (i = 0; i < (int) (sizeof (croket_console_banner) / sizeof (croket_console_banner[0])); i++)
-	{
-	  int len = (int) grub_strlen (croket_console_banner[i]);
-	  int posx = (term_width - len) / 2;
-	  if (posx < 0)
-	    posx = 0;
-	  grub_term_gotoxy (term, (struct grub_term_coordinate) { posx, y + i });
-	  grub_puts_ (croket_console_banner[i]);
-	}
-    }
-  else
-    {
-      int len = (int) grub_strlen (croket_compact_banner[0]);
-      int posx = (term_width - len) / 2;
-      if (posx < 0)
-	posx = 0;
-      grub_term_gotoxy (term, (struct grub_term_coordinate) { posx, y });
-      grub_puts_ (croket_compact_banner[0]);
-    }
+  if (lines > 1)
+    banner = croket_console_banner;
 
+  /* The same margin for all the lines keeps the drawing together.  */
+  for (i = 0; i < lines; i++)
+    if ((int) grub_strlen (banner[i]) > width)
+      width = (int) grub_strlen (banner[i]);
+
+  posx = ((int) grub_term_width (term) - width) / 2;
+  if (posx < 0)
+    posx = 0;
+
+  for (i = 0; i < lines; i++)
+    croket_print_line (term, banner[i], posx, y + i);
+
+  grub_putcode ('\n', term);
   grub_putcode ('\n', term);
 }
 

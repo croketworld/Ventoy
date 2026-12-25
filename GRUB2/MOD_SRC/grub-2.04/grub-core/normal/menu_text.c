@@ -354,7 +354,7 @@ grub_menu_init_page (int nested, int edit,
   geo->entry_width = grub_term_width (term) - 5;
 
   geo->first_entry_y = 2 /* two empty lines*/
-    + 1 /* GNU GRUB version text  */ + 1 /* top border */;
+    + grub_normal_banner_lines (term) /* logo or version text */ + 1 /* top border */;
 
   geo->timeout_lines = 2;
 

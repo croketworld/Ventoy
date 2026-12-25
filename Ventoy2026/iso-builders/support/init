@@ -1,0 +1,41 @@
+#!/bin/sh
+# First program of the support image. Everything is in memory: it does not mount or write any drive.
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+mount -t proc none /proc
+mount -t sysfs none /sys
+mount -t devtmpfs none /dev
+mount -t tmpfs none /tmp
+
+while read -r name; do
+    modprobe -q "$name"
+done < /etc/modules
+
+# The Spanish menu needs the Spanish keyboard.
+if grep -q 'croket_lang=es' /proc/cmdline; then
+    zcat /usr/share/bkeymaps/es/es.bmap.gz | loadkmap
+fi
+
+# USB network cards take a moment to appear.
+sleep 4
+ip link set lo up
+for card in /sys/class/net/*; do
+    name="${card##*/}"
+    [ "$name" = lo ] && continue
+    ip link set "$name" up
+done
+sleep 4
+for card in /sys/class/net/*; do
+    name="${card##*/}"
+    [ "$name" = lo ] && continue
+    [ "$(cat "$card/carrier" 2>/dev/null)" = 1 ] || continue
+    udhcpc -i "$name" -s /etc/udhcpc/network.sh -n -q -t 4 -T 3 >/dev/null 2>&1 && break
+done
+
+clear
+setsid sh -c 'TERM=linux HOME=/tmp exec /opt/support/ventoy2026-support </dev/tty1 >/dev/tty1 2>&1'
+code=$?
+if [ "$code" -ne 0 ]; then
+    echo "The support program failed ($code). https://support.croket.tech" >/dev/tty1
+    sleep 30
+fi
+reboot -f

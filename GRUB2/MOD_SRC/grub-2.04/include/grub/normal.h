@@ -65,6 +65,7 @@ void grub_menu_init_page (int nested, int edit,
 			  struct grub_term_screen_geometry *geo,
 			  struct grub_term_output *term);
 void grub_normal_init_page (struct grub_term_output *term, int y);
+int grub_normal_banner_lines (struct grub_term_output *term);
 char *grub_file_getline (grub_file_t file);
 void grub_cmdline_run (int nested, int force_auth);
 

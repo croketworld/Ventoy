@@ -9,7 +9,9 @@
     <RootNamespace>Ventoy2026.SupportIso</RootNamespace>
     <Company>CroketWorld</Company>
     <Product>Ventoy 2026 Support Boot Agent</Product>
-    <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
+    <!-- The support image is made with Alpine, which uses musl. -->
+    <RuntimeIdentifier>linux-musl-x64</RuntimeIdentifier>
+    <InvariantGlobalization>true</InvariantGlobalization>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <PublishTrimmed>true</PublishTrimmed>

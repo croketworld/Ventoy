@@ -26,6 +26,11 @@
     </PackageReference>
   </ItemGroup>
 
+  <!-- The support program is only for Linux and self-contained, so its code is compiled here. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\Ventoy2026.SupportIso\*.cs" Exclude="..\..\src\Ventoy2026.SupportIso\Program.cs" LinkBase="SupportIso" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\Ventoy2026.Core\Ventoy2026.Core.csproj" />
     <ProjectReference Include="..\..\src\Ventoy2026.Cli\Ventoy2026.Cli.csproj" />

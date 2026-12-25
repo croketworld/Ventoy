@@ -12,6 +12,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ventoy2026.SupportIso", "sr
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ventoy2026.Tests", "tests\Ventoy2026.Tests\Ventoy2026.Tests.csproj", "{E2F69B34-7C55-4A94-AD62-10A001202605}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ventoy2026.SimulatedCli", "tests\Ventoy2026.SimulatedCli\Ventoy2026.SimulatedCli.csproj", "{F3A7AC45-8D66-4BA5-BE73-10A001202606}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -38,5 +40,9 @@ Global
 		{E2F69B34-7C55-4A94-AD62-10A001202605}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E2F69B34-7C55-4A94-AD62-10A001202605}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{E2F69B34-7C55-4A94-AD62-10A001202605}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F3A7AC45-8D66-4BA5-BE73-10A001202606}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F3A7AC45-8D66-4BA5-BE73-10A001202606}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F3A7AC45-8D66-4BA5-BE73-10A001202606}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F3A7AC45-8D66-4BA5-BE73-10A001202606}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

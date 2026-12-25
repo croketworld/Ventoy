@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The real console with drives that do not exist, to see every warning of the window. It is never published. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>preview</LangVersion>
+    <AssemblyName>ventoy2026</AssemblyName>
+    <RootNamespace>Ventoy2026.SimulatedCli</RootNamespace>
+    <IsPublishable>false</IsPublishable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\Ventoy2026.Cli\**\*.cs" Exclude="..\..\src\Ventoy2026.Cli\Program.cs;..\..\src\Ventoy2026.Cli\bin\**;..\..\src\Ventoy2026.Cli\obj\**" LinkBase="Cli" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Ventoy2026.Core\Ventoy2026.Core.csproj" />
+  </ItemGroup>
+
+</Project>

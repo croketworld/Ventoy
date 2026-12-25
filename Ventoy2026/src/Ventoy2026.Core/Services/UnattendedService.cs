@@ -22,6 +22,11 @@ public sealed class UnattendedService(LocalizationService localization) : IUnatt
     public string GenerateScriptContent(UnattendedProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
+        if (string.IsNullOrWhiteSpace(profile.Password) || UnattendedPassword.IsPubliclyKnown(profile.Password))
+        {
+            throw new ArgumentException("The profile needs a password that is not publicly known.", nameof(profile));
+        }
+
         return profile.OsFamily switch
         {
             UnattendedOsFamily.Windows11 => BuildWindowsAutounattendXml(profile, isWin11: true),
@@ -103,6 +108,23 @@ public sealed class UnattendedService(LocalizationService localization) : IUnatt
     {
         ArgumentNullException.ThrowIfNull(drive);
         ArgumentNullException.ThrowIfNull(profile);
+
+        string? generatedPassword = null;
+        if (string.IsNullOrWhiteSpace(profile.Password))
+        {
+            generatedPassword = UnattendedPassword.Generate();
+            profile = profile with { Password = generatedPassword };
+        }
+        else if (UnattendedPassword.IsPubliclyKnown(profile.Password))
+        {
+            return new OperationResult
+            {
+                Success = false,
+                ExitCode = 1,
+                Message = localization.T("unattended.error.known_password")
+            };
+        }
+
         var normImage = VentoyImageFormats.NormalizeVentoyPath(profile.TargetImagePath);
         var scriptFileName = profile.GetDefaultScriptFileName();
         var scriptRelativePath = VentoyImageFormats.NormalizeVentoyPath($"/ventoy/scripts/{scriptFileName}");
@@ -193,7 +215,8 @@ public sealed class UnattendedService(LocalizationService localization) : IUnatt
         {
             Success = true,
             ExitCode = 0,
-            Message = localization.T("unattended.created", scriptRelativePath, normImage)
+            Message = localization.T("unattended.created", scriptRelativePath, normImage),
+            GeneratedPassword = generatedPassword
         };
     }
 
@@ -402,10 +425,10 @@ autoinstall:
   identity:
     hostname: {p.ComputerName}
     username: {p.Username}
-    password: "$6$rounds=4096$ventoy2026$REPLACE_WITH_MKPASSWD_HASH"
+    password: "{UnattendedPassword.HashForLinux(p.Password)}"
   ssh:
     install-server: {(p.EnableSsh ? "true" : "false")}
-    allow-pw: true
+    allow-pw: {(p.EnableSsh ? "true" : "false")}
   storage:
     layout:
       name: {(p.AutoPartitionDisk ? "lvm" : "direct")}

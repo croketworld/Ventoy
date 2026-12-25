@@ -23,7 +23,8 @@ import {
   getDriveLetter,
   isSupportedImageFile,
   normalizeVentoyPath,
-  parseReservedSpaceToMb
+  parseReservedSpaceToMb,
+  generateUnattendedPassword
 } from '../types/ventoy';
 import { LATEST_VENTOY_VERSION, STRINGS } from '../data/localization';
 import { BUILTIN_AND_SAMPLE_TRANSLATION_PACKS, OFFICIAL_ISO_CATALOG } from '../data/officialCatalog';
@@ -480,7 +481,7 @@ export const CliRunner: React.FC<CliRunnerProps> = ({
         const normImg = normalizeVentoyPath(imageArg);
         const computerName = getVal('--hostname') || getVal('--computer') || 'CROKET-PC';
         const username = getVal('--user') || getVal('--username') || 'croket';
-        const password = getVal('--password') || getVal('--pass') || 'ChangeMe2026!';
+        const password = getVal('--password') || getVal('--pass') || generateUnattendedPassword();
         const locale = getVal('--locale') || (lang === 'es' ? 'es-ES' : 'en-GB');
         const keyboard = getVal('--keyboard') || getVal('--kb') || (lang === 'es' ? 'es' : 'gb');
         const productKey = getVal('--product-key') || getVal('--key');
@@ -513,7 +514,8 @@ export const CliRunner: React.FC<CliRunnerProps> = ({
         ];
         onUpdateDriveUnattended(target.id, nextList);
         appendLines([
-          { tone: 'success', text: `✓ ${t.unatCreated} (${scriptPath} → ${normImg})` }
+          { tone: 'success', text: `✓ ${t.unatCreated} (${scriptPath} → ${normImg})` },
+          ...(getVal('--password') || getVal('--pass') ? [] : [{ tone: 'warn' as const, text: `${t.unatGeneratedPass} ${password}` }])
         ]);
         return;
       }

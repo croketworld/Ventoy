@@ -553,6 +553,10 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         else if (result.Success)
         {
             ConsoleRenderer.WriteSuccess(result.Message);
+            if (result.GeneratedPassword is not null)
+            {
+                ConsoleRenderer.WriteWarning(loc.T("unattended.generated_password", result.GeneratedPassword));
+            }
         }
         else
         {

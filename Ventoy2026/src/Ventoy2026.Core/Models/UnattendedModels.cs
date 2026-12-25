@@ -22,7 +22,8 @@ public sealed record UnattendedProfile
     public required UnattendedOsFamily OsFamily { get; init; }
     public string ComputerName { get; init; } = "CROKET-PC";
     public string Username { get; init; } = "croket";
-    public string Password { get; init; } = "ChangeMe2026!";
+    /// <summary>Leave it empty to have a random one generated when the installation is created.</summary>
+    public string Password { get; init; } = string.Empty;
     public string Locale { get; init; } = "es-ES";
     public string KeyboardLayout { get; init; } = "es";
     public string TimeZone { get; init; } = "Romance Standard Time";

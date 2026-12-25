@@ -4,226 +4,324 @@
 
 <h1 align="center">Ventoy 2026 by CroketWorld</h1>
 
-<p align="center">
-  <strong>Remake moderno multiplataforma de Ventoy en .NET 11 (Windows &amp; Linux) con UX de consola mejorada, WinForms, descarga oficial de ISOs, traducciones extensibles, menú GRUB2 personalizado en C, soporte integrado (F8) e ISO de reparación IT de serie.</strong>
-</p>
-
-<p align="center">
-  <a href="https://croket.tech">https://croket.tech</a> · <a href="https://support.croket.tech">https://support.croket.tech</a>
-</p>
+<p align="center"><b><a href="#es">Español</a> · <a href="#en">English</a></b></p>
 
 ---
 
-## Descripción general
+<a id="es"></a>
 
-**Ventoy 2026 by CroketWorld** moderniza de extremo a extremo la experiencia de instalación, actualización y administración de pendrives multiboot de Ventoy mediante una solución escrita en **.NET 11 (`net11.0` / `net11.0-windows`)**, compatible de forma nativa con **Windows y Linux** y con motor de traducciones extensible (español `es-ES`, inglés `en-GB` y paquetes externos `.json` / `.crkwtranslation`).
+## Español
 
-Todas las operaciones destructivas de particionado e inyección del cargador GRUB2/VTOYEFI delegan de forma segura en el motor nativo existente de Ventoy (`/INSTALL/Ventoy2Disk.exe` en Windows e `/INSTALL/Ventoy2Disk.sh` en Linux), complementado con una personalización quirúrgica en C/GRUB2 para el menú de arranque nativo (`Ventoy by CroketWorld`, logo pixel-art en consola, `croket.tech` y tecla `F8: Soporte`).
+[Ventoy](https://github.com/ventoy/Ventoy) prepara un pendrive para arrancar varias imágenes ISO sin formatearlo cada vez. Este repositorio es un **fork no oficial** que le añade una consola nueva y una aplicación de ventana, hechas en .NET 11, para gestionar el pendrive y su menú de arranque.
 
----
+> [!WARNING]
+> Está en desarrollo y no se ha probado con un pendrive real. Instalar Ventoy borra el pendrive entero. Si solo necesitas uno que arranque, usa el [Ventoy original](https://www.ventoy.net/en/index.html).
 
-## Funcionalidades implementadas (Fases 1 a 8)
+[Novedades](#es-novedades) · [Capturas](#es-capturas) · [Instalación](#es-instalacion) · [Uso](#es-uso) · [Pruebas](#es-pruebas) · [Estado](#es-estado) · [Licencia](#es-licencia)
 
-### Fase 1 — Consola multiplataforma, instalación y actualización (Completada)
-- **Detección automática de idioma (`es-ES` / `en-GB`)** y cambio instantáneo desde menú o `--lang <código>`.
-- **Menú principal interactivo** con navegación completa hacia atrás (`[0] ← Volver atrás`) en todas las subpantallas:
-  1. `Instalar`
-  2. `Actualizar`
-  3. `Imágenes ISO y orden del menú de arranque`
-  4. `Instalaciones desatendidas (auto_install)`
-  5. `Catálogo oficial de ISOs (descargar + ordenar)`
-  6. `ISO de reparación IT y Soporte (F8)`
-  7. `Idioma y paquetes de traducción (.json / .crkwtranslation)`
-  8. `Ayuda` (guía rápida y referencia completa de comandos CLI)
-  9. `Salir`
-- **Asistente de instalación en 7 pasos:**
-  1. Listado de pendrives USB con letra de unidad / dispositivo, nombre, capacidad, etiqueta `(instalado)` si ya tiene Ventoy y opción **Refrescar lista** para detectar pendrives conectados en caliente.
-  2. Tipo de partición: **MBR** (por defecto) o **GPT**.
-  3. Formato de disco: **exFAT** (por defecto), **NTFS**, **FAT32**, **UDF** y, en Linux, los sistemas de archivos nativos disponibles en el equipo (`ext4`, `ext3`, `ext2`, `Btrfs`, `XFS`).
-  4. Tamaño de cluster: **Por defecto** + 15 tamaños (`2 KB` a `512 KB` y `1 MB` a `32 MB`).
-  5. **Preservar espacio al final del disco** (`Y/N`, por defecto `N`) admitiendo valores en GB o MB (`1gb`, `512mb`, etc.).
-  6. **Alinear partición con 4KB** (`Y/N`, por defecto `Y`).
-  7. **Resumen de configuración** y **doble confirmación `Y/N`** de seguridad antes de formatear.
-- **Actualización segura:** lista los pendrives con Ventoy ya instalado (conservando las imágenes ISO intactas) y muestra automáticamente la opción **"Actualizar todos"** únicamente cuando hay más de un pendrive con Ventoy conectado.
-- **Barra de progreso a color** en consola y soporte de salida estructurada `--json` / `--json-progress`.
+<a id="es-novedades"></a>
 
-### Fase 2 — Imágenes arrancables y orden de carga del menú de Ventoy (Completada)
-- **Gestión de archivos de imagen soportados por Ventoy:** `.iso`, `.wim`, `.img`, `.vhd`, `.vhdx`, `.efi`.
-- **Copia en streaming a Partition 1** con validación de extensión, verificación de espacio libre, carpeta destino opcional (raíz `/` o subcarpetas como `/ISO`), alias opcional y barra de progreso a color con velocidad en **MB/s**.
-- **Editor del orden de carga del menú de Ventoy (`/ventoy/ventoy.json`):**
-  - Reordenación exacta de carga (`image_list`): subir, bajar o mover al `#1`.
-  - Imagen de arranque por defecto (`VTOY_DEFAULT_IMAGE`).
-  - Nombres amigables en el menú (`menu_alias`).
-  - Tiempo de espera de auto-arranque en segundos (`VTOY_MENU_TIMEOUT`).
-  - Alternar vista del menú entre **Lista (`ListView`)** y **Árbol (`TreeView`)** (`VTOY_DEFAULT_MENU_MODE`).
-  - Preservación automática de secciones previas de `ventoy.json` (`theme`, `menu_class`, `persistence`, `auto_install`).
-- **Eliminación segura** de imágenes con confirmación `Y/N` y limpieza automática de `/ventoy/ventoy.json`.
-- **Vista previa directa** del archivo `/ventoy/ventoy.json` generado.
+### Qué añade este fork
 
-### Fase 3 — Aplicación de escritorio WinForms sobre la CLI (Completada)
-- **Interfaz gráfica moderna en modo oscuro (`Ventoy2026.WinForms` / `net11.0-windows`)** que invoca directamente a `ventoy2026.exe` mediante línea de comandos (`VentoyCliClient`) y parsea en vivo `--json` y `--json-progress`.
-- **Única fuente de verdad:** la UI nunca duplica la lógica de particionado, `ventoy.json` ni generación de scripts; muestra en todo momento el comando CLI exacto que está ejecutando.
-- **6 vistas limpias:** `1. Instalar`, `2. Actualizar`, `3. Imágenes y Menú`, `4. Desatendida`, `5. Catálogo & Idiomas` y `6. Ayuda / CLI`.
-- **Barra de progreso a color personalizada (`ColoredProgressBar`)**, cambio de idioma instantáneo, modo `Dry-Run` e icono oficial (`Logo.ico` / `Logo.png`).
+- **Consola y órdenes** para Windows y Linux, en español e inglés, con un modo que simula la instalación sin escribir en el disco.
+- **Imágenes y menú:** copiar o quitar ISO, cambiar su orden y su nombre, y elegir la que arranca por defecto.
+- **Catálogo de ISO oficiales:** Ubuntu, Debian, Fedora, Linux Mint, Arch Linux, Alpine, Clonezilla y SystemRescue, con comprobación SHA-256.
+- **Instalaciones desatendidas** de Windows 10 y 11, Ubuntu, Debian y Fedora.
+- **Aplicación de ventana** para Windows que usa esas mismas órdenes.
+- **Cambios en el menú de arranque:** marca de CroketWorld y una opción de soporte con F8.
+- **Web de demostración** para ver cómo funciona sin tocar ningún disco.
 
-### Fase 4 — Instalaciones desatendidas (`auto_install`) (Completada)
-- **Generación nativa de plantillas de instalación desatendida** en `<USB>/ventoy/scripts/` y vinculación automática en el plugin `auto_install` de `/ventoy/ventoy.json`:
-  - **Windows 11 / 10 (`autounattend.xml`):** nombre de equipo, usuario local, contraseña, idioma, teclado, zona horaria, clave opcional, omisión de OOBE y **bypass LabConfig** (TPM 2.0, Secure Boot y RAM).
-  - **Ubuntu Autoinstall (`user-data` / cloud-init)**, **Debian (`preseed.cfg`)** y **Fedora / RHEL (`ks.cfg` / Kickstart)**.
-- Disponible en Consola interactiva, CLI (`ventoy2026 unattended ...`) y pestaña `4. Desatendida` de WinForms.
+El particionado y el arranque siguen siendo los de Ventoy.
 
-### Fase 5A — Descarga desde repositorios oficiales de ISOs (Completada)
-- **Catálogo oficial** (`IsoCatalogService`) con Ubuntu, Debian, Fedora, Linux Mint, Arch Linux, Alpine, Clonezilla y SystemRescue. Cada entrada lleva el enlace del proyecto, su SHA-256 y la dirección de donde se tomó.
-- **Windows 11** se descarga desde la página de Microsoft y se añade con `images add`: Microsoft no da un enlace directo permanente.
-- **Las ISO propias** (`CroketWorld-IT-Repair-2026.iso` y `croket-support.iso`) no están publicadas. Aparecen en el catálogo solo si las construyes y las dejas en la carpeta `isos`, junto al programa.
-- **Desplegable y lista multi-selección** para descargar múltiples ISOs con **verificación SHA-256 en streaming** y colocarlas en la **posición exacta** deseada dentro de `image_list` en `/ventoy/ventoy.json`.
+<a id="es-capturas"></a>
 
-### Fase 5B — Motor de traducciones extensibles (`.json` y `.crkwtranslation`) (Completada)
-- **Más allá de `es-ES` y `en-GB`:** `TranslationPack` y `LocalizationService` descubren y cargan automáticamente idiomas adicionales desde `Ventoy2026/translations/` o cualquier ruta importada por el usuario.
-- **Formato dual:** admite archivos estándar `.json` y el formato compacto propietario `.crkwtranslation` (cabecera `CRKW-TRANSLATION/1`, metadatos `@code`, `@name`, `@nativeName`, `@author` y pares `clave = valor`), con fallback automático a `en-GB` / `es-ES`.
-- Incluye paquetes de ejemplo listos para usar: `fr-FR.json`, `pt-BR.crkwtranslation` y `de-DE.crkwtranslation`.
+### Capturas
 
-### Fase 6 — Personalización quirúrgica en C / GRUB2 (Completada)
-- **Modificación mínima y localizada del código C de Ventoy** sin alterar el motor de arranque ni el chainloader:
-  - `GRUB2/MOD_SRC/grub-2.04/grub-core/normal/main.c` (`grub_normal_init_page`): dibuja el **logo en pixel-art de CroketWorld por consola**, el título **`Ventoy by CroketWorld`**, la URL **`https://croket.tech`** y el atajo `F8: support.croket.tech` (con cabecera compacta automática en terminales estrechos `< 116` columnas).
-  - `GRUB2/MOD_SRC/grub-2.04/grub-core/normal/menu.c`: añade el atajo `GRUB_TERM_KEY_F8` (`'8'`) enlazado a `VTOY_F8_CMD`.
-  - `INSTALL/grub/grub.cfg`, `INSTALL/grub/themes/ventoy/theme.txt`, `INSTALL/grub/menu/es_ES.json` y `INSTALL/grub/menu/en_US.json`: branding unificado y etiqueta `F8:Soporte` / `F8:Support` en la barra de teclas.
+Estas imágenes son de la **web de demostración**. Los pendrives son inventados y el menú de arranque es una simulación, no una foto de un equipo arrancando.
 
-### Fase 7 — Opción "Soporte" en el menú de Ventoy (`support.croket.tech`) (Completada)
-- **Integración nativa con tecla `F8`:** `grub.cfg` define `function ventoy_croket_support`, que arranca vía loopback `/ventoy/croket-support.iso` (con pantalla informativa de respaldo offline si la ISO no está presente).
-- **ISO bootable `.NET 11` (`Ventoy2026.SupportIso`):** aplicación de consola self-contained `linux-x64` empaquetada mediante `iso-builders/build-support-iso.sh` sobre kernel mínimo + BusyBox `/init` con **drivers genéricos de Ethernet** (`e1000e`, `igb`, `r8169`, `tg3`, `virtio_net`, `vmxnet3`, `usbnet`, `cdc_ether`, `r8152`, `ax88179_178a`) y cliente DHCP (`udhcpc`).
-- Recolecta telemetría diagnóstica de arranque (UEFI/BIOS, DMI, CPU, RAM, discos, red) y envía el reporte directamente a **`https://support.croket.tech/api/v1/reports`**, o guarda un paquete JSON offline en el pendrive si no hay enlace Ethernet.
+![Web de demostración en español: menú principal de la consola y tres pendrives simulados](docs/img/demo-consola-es.png)
 
-### Fase 8 — ISO de reparación, mantenimiento y utilidades IT de serie (Completada)
-- **`CroketWorld-IT-Repair-2026.iso`** se instala con `ventoy2026 repair install`, el menú interactivo o WinForms cuando está en la carpeta `isos`. Todavía no hay una descarga publicada.
-- Incluye guion generador (`iso-builders/build-it-repair-iso.sh`) y arquitectura documentada (`Ventoy2026/docs/PHASE7_AND_8_ISO_ARCHITECTURE.md`) con herramientas de diagnóstico SMART/NVMe, prueba de RAM, reparación de bootloader UEFI/MBR, recuperación de particiones, clonación de discos y acceso directo a la herramienta de soporte `F8`.
+![Web de demostración en español: simulación del menú de arranque con cuatro imágenes](docs/img/demo-menu-arranque-es.png)
 
----
+Esta es la salida real de la consola al pedir el catálogo:
 
-## Hoja de ruta
+```text
+> ventoy2026 catalog list --lang es-ES
+  [LinuxDesktop] ubuntu-24.04-desktop     Ubuntu 24.04.5 LTS Desktop (5961 MB)
+  [LinuxServer ] ubuntu-24.04-server      Ubuntu 24.04.5 LTS Live Server (3891 MB)
+  [LinuxServer ] debian-12-netinst        Debian 12 Bookworm Netinst (677 MB)
+  [LinuxDesktop] fedora-44-workstation    Fedora 44 Workstation Live (2720 MB)
+  [LinuxDesktop] linuxmint-22-cinnamon    Linux Mint 22.3 Cinnamon (2948 MB)
+  [LinuxDesktop] archlinux-2026.12        Arch Linux 2026.12.01 (1271 MB)
+  [LinuxServer ] alpine-3.25-extended     Alpine Linux Extended (1503 MB)
+  [RescueIT    ] clonezilla-live-3.3      Clonezilla Live (503 MB)
+  [RescueIT    ] systemrescue-13          SystemRescue (1384 MB)
+```
 
-| Fase | Estado | Descripción |
-| :--- | :--- | :--- |
-| **Fase 1** | ✅ Completada | Consola interactiva y CLI en .NET 11 (Windows & Linux), instalación en 7 pasos, actualización individual y masiva. |
-| **Fase 2** | ✅ Completada | Copia de imágenes arrancables al pendrive y configuración del orden de carga y menú de Ventoy (`/ventoy/ventoy.json`). |
-| **Fase 3** | ✅ Completada | Aplicación de escritorio **WinForms** (`Ventoy2026.WinForms`) que invoca `ventoy2026.exe` mediante línea de comandos (`--json` y `--json-progress`). |
-| **Fase 4** | ✅ Completada | **Instalaciones desatendidas** (`auto_install` en `ventoy.json`): generador de `autounattend.xml` (Windows 11/10 + bypass LabConfig), Ubuntu `user-data`, Debian `preseed.cfg` y Fedora/RHEL `ks.cfg`. |
-| **Fase 5A** | ✅ Completada | **Descarga de imágenes ISO desde repositorios oficiales:** desplegable y lista multi-selección con verificación SHA-256 e inserción exacta en el menú de Ventoy. |
-| **Fase 5B** | ✅ Completada | **Motor de traducciones extensibles:** carga dinámica de idiomas externos en formato `.json` y `.crkwtranslation` más allá de `es-ES` y `en-GB`. |
-| **Fase 6** | ✅ Completada | **Personalización quirúrgica en C / GRUB2:** logo pixel-art de CroketWorld por consola, título *Ventoy by CroketWorld* y URL `croket.tech` en el menú nativo. |
-| **Fase 7** | ✅ Completada | **Opción "Soporte" (`F8`) en el menú de Ventoy (`support.croket.tech`):** hook en GRUB2 + ISO bootable `.NET 11` (`Ventoy2026.SupportIso`) con drivers genéricos de Ethernet, DHCP y fallback offline. |
-| **Fase 8** | ✅ Completada | **ISO de reparación y utilidades IT de serie:** `CroketWorld-IT-Repair-2026.iso`, script constructor e instalación en un clic. |
+<a id="es-instalacion"></a>
 
----
+### Requisitos e instalación
 
-## Compilación y ejecución (.NET 11)
+Este fork no publica descargas: hay que compilarlo.
 
-Requisitos: **.NET 11 SDK** en Windows o Linux.
+- [SDK de .NET 11](https://dotnet.microsoft.com/download), en Windows o Linux.
+- Para instalar o actualizar un pendrive, el [paquete oficial de Ventoy](https://github.com/ventoy/Ventoy/releases) descomprimido. La carpeta `INSTALL` de este repositorio no sirve para eso.
+- [Node.js](https://nodejs.org/) 22.12 o posterior, solo para la web de demostración.
+
+```bash
+git clone https://github.com/croketworld/Ventoy.git
+cd Ventoy/Ventoy2026
+dotnet build Ventoy2026.sln
+dotnet run --project src/Ventoy2026.Cli -- --help
+```
+
+Indica dónde está el paquete oficial con la variable `VENTOY_HOME`. En PowerShell:
+
+```powershell
+$env:VENTOY_HOME = "C:\ruta\a\ventoy"
+```
+
+Para abrir la web de demostración, desde la raíz del repositorio:
+
+```bash
+npm install
+npm run dev
+```
+
+Queda en `http://localhost:3000`.
+
+<a id="es-uso"></a>
+
+### Uso
+
+Sin parámetros, `ventoy2026` abre un asistente. También admite órdenes; estos ejemplos usan `E:` y en Linux sería, por ejemplo, `/dev/sdb`:
+
+```bash
+# Ver los pendrives conectados
+ventoy2026 list
+
+# Simular una instalación, sin escribir en el disco
+ventoy2026 install --drive E: --partition gpt --fs exfat --dry-run
+
+# Copiar una ISO y ponerle nombre
+ventoy2026 images add --drive E: --file C:\ISOs\ubuntu.iso --alias "Ubuntu 24.04 LTS"
+
+# Elegir el orden, la imagen por defecto y la espera en segundos
+ventoy2026 menu order --drive E: --images "/win11.iso,/ubuntu.iso" --default "/win11.iso" --timeout 10
+
+# Descargar una ISO del catálogo al pendrive
+ventoy2026 catalog download --drive E: --ids debian-12-netinst
+
+# Preparar una instalación desatendida
+ventoy2026 unattended create --drive E: --image /win11.iso --os win11 --user ana --no-ssh
+```
+
+`ventoy2026 --help` muestra todas las opciones. En las instalaciones desatendidas puedes poner tu contraseña con `--password`. Si no, se genera una aleatoria y se muestra una sola vez: apúntala. En Linux, SSH queda activado salvo que añadas `--no-ssh`.
+
+La contraseña se guarda en el pendrive, dentro de la plantilla: en Windows, Debian y Fedora, sin cifrar. Quien tenga el pendrive puede leerla, así que cámbiala después de instalar.
+
+<a id="es-pruebas"></a>
+
+### Compilar y probar
 
 ```bash
 cd Ventoy2026
-dotnet build Ventoy2026.sln
 dotnet test Ventoy2026.sln
-
-# Consola interactiva (Windows & Linux)
-dotnet run --project src/Ventoy2026.Cli
-
-# Aplicación de escritorio WinForms (Windows)
-dotnet run --project src/Ventoy2026.WinForms
-
-# Construir ISOs de Soporte (Fase 7) y Reparación IT (Fase 8) en Linux
-./iso-builders/build-support-iso.sh
-./iso-builders/build-it-repair-iso.sh
 ```
 
-Para ejecutar directamente la consola interactiva sin escribir en disco (modo simulación):
+Las pruebas usan pendrives simulados. Para la web, desde la raíz: `npm run lint` y `npm run build`.
 
-```bash
-dotnet run --project src/Ventoy2026.Cli -- --dry-run
-```
+| Carpeta | Contenido |
+| --- | --- |
+| `Ventoy2026/src` | Consola, aplicación de ventana, código común y programa de soporte |
+| `Ventoy2026/tests` | Pruebas |
+| `Ventoy2026/iso-builders` | Guiones para construir las ISO de soporte y reparación |
+| `src` | Web de demostración |
+| `GRUB2`, `INSTALL` y el resto | Código de Ventoy, con los cambios del menú de arranque |
+
+Para compilar el propio Ventoy, sigue las [instrucciones originales](DOC/BuildVentoyFromSource.txt).
+
+<a id="es-estado"></a>
+
+### Estado y límites
+
+| Parte | Estado |
+| --- | --- |
+| Consola | Compila y pasa sus pruebas con pendrives simulados |
+| Catálogo | Enlaces y huellas comprobados el 25 de diciembre de 2026. Falta probar una descarga completa |
+| Aplicación de ventana | Compila. Sin probar |
+| Instalar, actualizar y arrancar un pendrive real | Sin probar |
+| Menú de arranque y opción F8 | Código escrito. Sin compilar ni probar |
+| ISO de soporte y de reparación | Hay guiones para construirlas. Sin probar ni publicar |
+
+- El paquete oficial de Ventoy no incluye los cambios del menú de arranque de este fork.
+- Los paquetes de francés, portugués y alemán solo se cargan si ejecutas la consola desde la carpeta `Ventoy2026`.
+- La consola dice ser la versión 8.0.0, pero es un número provisional: no hay ninguna versión publicada.
+
+<a id="es-licencia"></a>
+
+### Créditos y licencia
+
+Ventoy es obra de [longpanda y sus colaboradores](https://github.com/ventoy/Ventoy). Su web es [ventoy.net](https://www.ventoy.net/en/index.html). [CroketWorld](https://croket.tech) hace los añadidos de este fork, que no tiene relación oficial con ellos.
+
+Se distribuye con licencia GPL-3.0, la misma del original: consulta [COPYING](COPYING). Los componentes de terceros conservan las suyas.
 
 ---
 
-## Referencia de comandos CLI
+<a id="en"></a>
 
-```bash
-# Listar pendrives USB conectados
-ventoy2026 list [--installed-only] [--json]
+## English
 
-# Instalar Ventoy en un pendrive
-ventoy2026 install --drive E: --partition mbr --fs exfat --cluster 64kb --reserve 1gb --align4k true [--yes] [--dry-run] [--json-progress]
-ventoy2026 install --drive /dev/sdb --partition gpt --fs ext4 --align4k true --yes
+[Ventoy](https://github.com/ventoy/Ventoy) prepares a USB drive to boot several ISO images without reformatting it each time. This repository is an **unofficial fork** that adds a new console and a desktop app, built with .NET 11, to manage the drive and its boot menu.
 
-# Actualizar un pendrive o todos los pendrives con Ventoy instalado
-ventoy2026 update --drive E: [--yes] [--json-progress]
-ventoy2026 update --all [--yes] [--json-progress]
+> [!WARNING]
+> This is a work in progress and has not been tested with a real USB drive. Installing Ventoy erases the whole drive. If you just need one that boots, use the [original Ventoy](https://www.ventoy.net/en/index.html).
 
-# Fase 2: Gestionar imágenes arrancables (.iso, .wim, .img, .vhd, .vhdx, .efi)
-ventoy2026 images list --drive E: [--json]
-ventoy2026 images add --drive E: --file C:\ISOs\ubuntu-24.04.iso --folder ISO --alias "Ubuntu 24.04 LTS" [--dry-run] [--json-progress]
-ventoy2026 images remove --drive E: --image /ISO/ubuntu-24.04.iso [--yes]
+[What's new](#en-new) · [Screenshots](#en-screenshots) · [Installation](#en-installation) · [Usage](#en-usage) · [Testing](#en-testing) · [Status](#en-status) · [Licence](#en-licence)
 
-# Fase 2: Configurar el menú y orden de carga de Ventoy (/ventoy/ventoy.json)
-ventoy2026 menu show --drive E: [--json]
-ventoy2026 menu order --drive E: --images "/Windows11.iso,/ISO/ubuntu-24.04.iso" --default "/Windows11.iso" --timeout 10 --mode list
-ventoy2026 menu alias --drive E: --image /ISO/ubuntu-24.04.iso --alias "Ubuntu 24.04 LTS"
+<a id="en-new"></a>
 
-# Fase 4: Instalaciones desatendidas (auto_install en /ventoy/ventoy.json)
-ventoy2026 unattended list --drive E: [--json]
-ventoy2026 unattended create --drive E: --image /Windows11_24H2.iso --os windows11 --hostname KORA-PC --user admin --password "Secret!" --locale es-ES --keyboard es-ES --tz "Romance Standard Time" --bypass-win11 [--dry-run] [--json]
-ventoy2026 unattended remove --drive E: --image /Windows11_24H2.iso [--yes] [--json]
+### What this fork adds
 
-# Fase 5A: Catálogo oficial de ISOs (descarga verificada + orden exacto en ventoy.json)
-ventoy2026 catalog list [--json]
-ventoy2026 catalog download --drive E: --ids ubuntu-24.04-desktop,debian-12-netinst --position top [--dry-run] [--json-progress]
+- **Console and commands** for Windows and Linux, in Spanish and English, with a mode that simulates the installation without writing to the drive.
+- **Images and menu:** copy or remove ISOs, change their order and name, and choose the one that boots by default.
+- **Catalogue of official ISOs:** Ubuntu, Debian, Fedora, Linux Mint, Arch Linux, Alpine, Clonezilla and SystemRescue, with SHA-256 checks.
+- **Unattended installations** of Windows 10 and 11, Ubuntu, Debian and Fedora.
+- **Desktop app** for Windows that uses those same commands.
+- **Boot menu changes:** CroketWorld branding and a support option on F8.
+- **Web demo** to see how it works without touching any drive.
 
-# Fase 5B: Paquetes de traducción (.json y .crkwtranslation)
-ventoy2026 lang list [--json]
-ventoy2026 lang import --file ./translations/pt-BR.crkwtranslation [--json]
-ventoy2026 lang export --code es-ES --out ./es-ES.crkwtranslation
+Partitioning and booting are still Ventoy's own.
 
-# Fases 7 y 8: ISO de reparación IT de serie + ISO de soporte F8
-ventoy2026 repair install --drive E: [--include-support] [--dry-run] [--json-progress]
+<a id="en-screenshots"></a>
 
-# Opciones globales
-ventoy2026 --lang <es-ES|en-GB|fr-FR|pt-BR|de-DE|...>
-ventoy2026 --help
-ventoy2026 --version
-```
+### Screenshots
 
----
+These images come from the **web demo**. The USB drives are made up and the boot menu is a simulation, not a picture of a computer booting.
 
-## Estructura del proyecto
+![Web demo in English: the console's main menu and three simulated USB drives](docs/img/demo-consola-en.png)
+
+![Web demo in English: simulated boot menu with four images](docs/img/demo-menu-arranque-en.png)
+
+This is the console's real output when you ask for the catalogue:
 
 ```text
-├── Ventoy2026/
-│   ├── Ventoy2026.sln
-│   ├── README.md
-│   ├── docs/
-│   │   └── PHASE7_AND_8_ISO_ARCHITECTURE.md  # Diseño técnico de Soporte (F8) e ISO IT de serie
-│   ├── iso-builders/
-│   │   ├── build-support-iso.sh              # Constructor de croket-support.iso (.NET 11 + Ethernet)
-│   │   └── build-it-repair-iso.sh            # Constructor de CroketWorld-IT-Repair-2026.iso
-│   ├── translations/                         # Paquetes externos de idioma (.json y .crkwtranslation)
-│   │   ├── fr-FR.json
-│   │   ├── pt-BR.crkwtranslation
-│   │   └── de-DE.crkwtranslation
-│   ├── src/
-│   │   ├── Ventoy2026.Core/                  # Lógica compartida (.NET 11): USB, localización extensible,
-│   │   │                                     # puente Ventoy, ventoy.json, auto_install y catálogo oficial
-│   │   ├── Ventoy2026.Cli/                   # Consola interactiva, parser/ejecutor CLI y Assets (Logo)
-│   │   ├── Ventoy2026.WinForms/              # Aplicación de escritorio WinForms (.NET 11) sobre la CLI
-│   │   └── Ventoy2026.SupportIso/            # App de consola .NET 11 para la ISO bootable de Soporte (F8)
-│   └── tests/
-│       └── Ventoy2026.Tests/                 # Suite de tests unitarios xUnit (.NET 11) para Core y CLI
-├── GRUB2/MOD_SRC/grub-2.04/grub-core/normal/ # Personalización mínima en C (main.c + menu.c para logo y F8)
-├── INSTALL/                                  # Motor nativo de Ventoy + grub.cfg / theme.txt / menús ES-EN
-└── src/                                      # Simulador web interactivo (Consola, WinForms, CLI, Boot F8 y código)
+> ventoy2026 catalog list --lang en-GB
+  [LinuxDesktop] ubuntu-24.04-desktop     Ubuntu 24.04.5 LTS Desktop (5961 MB)
+  [LinuxServer ] ubuntu-24.04-server      Ubuntu 24.04.5 LTS Live Server (3891 MB)
+  [LinuxServer ] debian-12-netinst        Debian 12 Bookworm Netinst (677 MB)
+  [LinuxDesktop] fedora-44-workstation    Fedora 44 Workstation Live (2720 MB)
+  [LinuxDesktop] linuxmint-22-cinnamon    Linux Mint 22.3 Cinnamon (2948 MB)
+  [LinuxDesktop] archlinux-2026.12        Arch Linux 2026.12.01 (1271 MB)
+  [LinuxServer ] alpine-3.25-extended     Alpine Linux Extended (1503 MB)
+  [RescueIT    ] clonezilla-live-3.3      Clonezilla Live (503 MB)
+  [RescueIT    ] systemrescue-13          SystemRescue (1384 MB)
 ```
 
----
+<a id="en-installation"></a>
 
-## Licencia y créditos
+### Requirements and installation
 
-Basado en el proyecto open-source **Ventoy** (GPL-3.0, ver `COPYING`).  
-Remake .NET 11, branding GRUB2 y experiencia de usuario por **CroketWorld** — [https://croket.tech](https://croket.tech) · [https://support.croket.tech](https://support.croket.tech).
+This fork does not publish any downloads: you need to build it.
+
+- [.NET 11 SDK](https://dotnet.microsoft.com/download), on Windows or Linux.
+- To install or update a USB drive, the [official Ventoy package](https://github.com/ventoy/Ventoy/releases), unzipped. The `INSTALL` folder in this repository will not work for that.
+- [Node.js](https://nodejs.org/) 22.12 or later, only for the web demo.
+
+```bash
+git clone https://github.com/croketworld/Ventoy.git
+cd Ventoy/Ventoy2026
+dotnet build Ventoy2026.sln
+dotnet run --project src/Ventoy2026.Cli -- --help
+```
+
+Set the `VENTOY_HOME` variable to the folder with the official package. In PowerShell:
+
+```powershell
+$env:VENTOY_HOME = "C:\path\to\ventoy"
+```
+
+To open the web demo, from the root of the repository:
+
+```bash
+npm install
+npm run dev
+```
+
+It runs at `http://localhost:3000`.
+
+<a id="en-usage"></a>
+
+### Usage
+
+With no parameters, `ventoy2026` opens a wizard. It also takes commands; these examples use `E:`, which on Linux would be something like `/dev/sdb`:
+
+```bash
+# See the connected USB drives
+ventoy2026 list
+
+# Simulate an installation, without writing to the drive
+ventoy2026 install --drive E: --partition gpt --fs exfat --dry-run
+
+# Copy an ISO and give it a name
+ventoy2026 images add --drive E: --file C:\ISOs\ubuntu.iso --alias "Ubuntu 24.04 LTS"
+
+# Choose the order, the default image and the timeout in seconds
+ventoy2026 menu order --drive E: --images "/win11.iso,/ubuntu.iso" --default "/win11.iso" --timeout 10
+
+# Download an ISO from the catalogue to the USB drive
+ventoy2026 catalog download --drive E: --ids debian-12-netinst
+
+# Prepare an unattended installation
+ventoy2026 unattended create --drive E: --image /win11.iso --os win11 --user anna --no-ssh
+```
+
+`ventoy2026 --help` lists every option. For unattended installations, you can set your own password with `--password`. Otherwise, a random one is generated and shown only once: write it down. On Linux, SSH is enabled unless you add `--no-ssh`.
+
+The password is saved on the USB drive, inside the template: unencrypted for Windows, Debian and Fedora. Anyone who has the drive can read it, so change it after installing.
+
+<a id="en-testing"></a>
+
+### Building and testing
+
+```bash
+cd Ventoy2026
+dotnet test Ventoy2026.sln
+```
+
+The tests use simulated USB drives. For the web demo, from the root: `npm run lint` and `npm run build`.
+
+| Folder | Contents |
+| --- | --- |
+| `Ventoy2026/src` | Console, desktop app, shared code and support program |
+| `Ventoy2026/tests` | Tests |
+| `Ventoy2026/iso-builders` | Scripts to build the support and repair ISOs |
+| `src` | Web demo |
+| `GRUB2`, `INSTALL` and the rest | Ventoy's code, with the boot menu changes |
+
+To build Ventoy itself, follow the [original instructions](DOC/BuildVentoyFromSource.txt).
+
+<a id="en-status"></a>
+
+### Status and limitations
+
+| Part | Status |
+| --- | --- |
+| Console | Builds and passes its tests with simulated USB drives |
+| Catalogue | Links and hashes checked on 25 December 2026. A full download has not been tested |
+| Desktop app | Builds. Not tested |
+| Installing, updating and booting a real USB drive | Not tested |
+| Boot menu and F8 option | Code written. Not built or tested |
+| Support and repair ISOs | There are scripts to build them. Not tested or published |
+
+- The official Ventoy package does not include this fork's boot menu changes.
+- The French, Portuguese and German packs only load if you run the console from the `Ventoy2026` folder.
+- The console says it is version 8.0.0, but that number is provisional: no version has been published.
+
+<a id="en-licence"></a>
+
+### Credits and licence
+
+Ventoy is the work of [longpanda and contributors](https://github.com/ventoy/Ventoy). Its website is [ventoy.net](https://www.ventoy.net/en/index.html). [CroketWorld](https://croket.tech) makes the additions in this fork, which has no official connection with them.
+
+It is distributed under the GPL-3.0 licence, the same as the original: see [COPYING](COPYING). Third-party components keep their own licences.

@@ -316,7 +316,9 @@ public sealed class LocalizationService
         ["unattended.pick_os"] = "Selecciona el sistema operativo de la plantilla:",
         ["unattended.prompt_host"] = "Nombre del equipo (hostname) [CROKET-PC]",
         ["unattended.prompt_user"] = "Usuario administrador [croket]",
-        ["unattended.prompt_pass"] = "Contraseña inicial [ChangeMe2026!]",
+        ["unattended.prompt_pass"] = "Contraseña inicial [Intro: generar una aleatoria]",
+        ["unattended.generated_password"] = "Contraseña generada: {0}\n  Apúntala: no se volverá a mostrar.",
+        ["unattended.error.known_password"] = "Esa contraseña es pública. Elige otra o déjala vacía para generar una aleatoria.",
         ["unattended.prompt_locale"] = "Idioma / Locale (ej. es-ES, en-GB) [es-ES]",
         ["unattended.prompt_kb"] = "Distribución de teclado (ej. es, gb, us) [es]",
         ["unattended.prompt_key"] = "Clave de producto Windows (opcional, Enter para omitir)",
@@ -392,6 +394,7 @@ COMANDOS DE LÍNEA DE ARGUMENTOS:
   ventoy2026 unattended create --drive <E:|/dev/sdb> --image </win11.iso> --os <win11|win10|ubuntu|debian|fedora> [opciones]
       Genera el script desatendido en /ventoy/scripts/ y lo vincula en /ventoy/ventoy.json (auto_install).
       Opciones: --hostname, --user, --password, --locale, --keyboard, --tz, --product-key, --no-bypass-win11, --no-ssh, --timeout
+      Sin --password se genera una contraseña aleatoria y se muestra una sola vez.
 
   ventoy2026 unattended remove --drive <E:|/dev/sdb> --image </win11.iso> [--yes] [--dry-run]
       Elimina la asignación auto_install de la imagen y su plantilla asociada.
@@ -573,7 +576,9 @@ EJEMPLOS:
         ["unattended.pick_os"] = "Select the target OS template family:",
         ["unattended.prompt_host"] = "Computer hostname [CROKET-PC]",
         ["unattended.prompt_user"] = "Administrator username [croket]",
-        ["unattended.prompt_pass"] = "Initial password [ChangeMe2026!]",
+        ["unattended.prompt_pass"] = "Initial password [Enter: generate a random one]",
+        ["unattended.generated_password"] = "Generated password: {0}\n  Write it down: it will not be shown again.",
+        ["unattended.error.known_password"] = "That password is public. Choose another one or leave it empty to generate a random one.",
         ["unattended.prompt_locale"] = "Locale (e.g. es-ES, en-GB) [en-GB]",
         ["unattended.prompt_kb"] = "Keyboard layout (e.g. es, gb, us) [gb]",
         ["unattended.prompt_key"] = "Windows product key (optional, press Enter to skip)",
@@ -649,6 +654,7 @@ COMMAND-LINE ARGUMENTS:
   ventoy2026 unattended create --drive <E:|/dev/sdb> --image </win11.iso> --os <win11|win10|ubuntu|debian|fedora> [options]
       Generates the unattended script in /ventoy/scripts/ and binds it in /ventoy/ventoy.json (auto_install).
       Options: --hostname, --user, --password, --locale, --keyboard, --tz, --product-key, --no-bypass-win11, --no-ssh, --timeout
+      Without --password, a random password is generated and shown only once.
 
   ventoy2026 unattended remove --drive <E:|/dev/sdb> --image </win11.iso> [--yes] [--dry-run]
       Removes the auto_install binding and associated script for the target image.

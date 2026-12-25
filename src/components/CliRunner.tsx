@@ -112,7 +112,6 @@ export const CliRunner: React.FC<CliRunnerProps> = ({
     'ventoy2026 catalog list',
     `ventoy2026 catalog download --drive ${sampleDriveId} --ids fedora-41-workstation,clonezilla-live-3.2 --position top`,
     'ventoy2026 lang list',
-    `ventoy2026 repair install --drive ${sampleDriveId} --include-support`,
     `ventoy2026 menu show --drive ${sampleDriveId}`
   ];
 
@@ -641,36 +640,9 @@ export const CliRunner: React.FC<CliRunnerProps> = ({
       return;
     }
 
-    // ===== PHASE 7 & 8: repair install [--include-support] =====
+    // ===== PHASE 7 & 8: the CroketWorld ISOs are not published yet =====
     if (cmd === 'repair' || cmd === 'it-repair') {
-      const driveArg = getVal('--drive') || getVal('-d');
-      if (!driveArg) {
-        appendLines([{ tone: 'error', text: 'Usage: ventoy2026 repair install --drive <USB> [--include-support]' }]);
-        return;
-      }
-      const target = findDrive(driveArg, true);
-      if (!target) {
-        appendLines([{ tone: 'error', text: `No Ventoy USB drive found at '${driveArg}'.` }]);
-        return;
-      }
-      const includeSupport = hasFlag('--include-support');
-      const repairPath = '/ISO/CroketWorld-IT-Repair-2026.iso';
-      const nextImages: BootImageItem[] = [
-        ...target.images.filter(i => i.relativePath.toLowerCase() !== repairPath.toLowerCase()),
-        {
-          relativePath: repairPath,
-          fileName: 'CroketWorld-IT-Repair-2026.iso',
-          sizeMb: 780,
-          alias: 'CroketWorld IT Repair & Maintenance 2026'
-        }
-      ];
-      onUpdateDriveImagesAndMenu(target.id, nextImages, target.menuConfig);
-      appendLines([
-        { tone: 'success', text: `✓ Installed Phase 8 default IT Repair ISO (${repairPath}) on ${getDriveLetter(target, os)}.` },
-        ...(includeSupport
-          ? [{ tone: 'cyan' as const, text: '✓ Installed Phase 7 Boot Support Agent (/ventoy/croket-support.iso) — press F8 in Ventoy menu to report to support.croket.tech.' }]
-          : [])
-      ]);
+      appendLines([{ tone: 'error', text: 'The CroketWorld IT Repair and Support ISOs have not been published yet.' }]);
       return;
     }
 

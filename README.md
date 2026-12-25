@@ -73,7 +73,9 @@ Todas las operaciones destructivas de particionado e inyección del cargador GRU
 - Disponible en Consola interactiva, CLI (`ventoy2026 unattended ...`) y pestaña `4. Desatendida` de WinForms.
 
 ### Fase 5A — Descarga desde repositorios oficiales de ISOs (Completada)
-- **Catálogo oficial verificado** (`IsoCatalogService`) con sistemas operativos desde sus mirrors oficiales (Ubuntu, Debian, Fedora, Linux Mint, Arch Linux, Rocky Linux, Windows 11/10 oficial, SystemRescue y `CroketWorld-IT-Repair-2026.iso`).
+- **Catálogo oficial** (`IsoCatalogService`) con Ubuntu, Debian, Fedora, Linux Mint, Arch Linux, Alpine, Clonezilla y SystemRescue. Cada entrada lleva el enlace del proyecto, su SHA-256 y la dirección de donde se tomó.
+- **Windows 11** se descarga desde la página de Microsoft y se añade con `images add`: Microsoft no da un enlace directo permanente.
+- **Las ISO propias** (`CroketWorld-IT-Repair-2026.iso` y `croket-support.iso`) no están publicadas. Aparecen en el catálogo solo si las construyes y las dejas en la carpeta `isos`, junto al programa.
 - **Desplegable y lista multi-selección** para descargar múltiples ISOs con **verificación SHA-256 en streaming** y colocarlas en la **posición exacta** deseada dentro de `image_list` en `/ventoy/ventoy.json`.
 
 ### Fase 5B — Motor de traducciones extensibles (`.json` y `.crkwtranslation`) (Completada)
@@ -93,7 +95,7 @@ Todas las operaciones destructivas de particionado e inyección del cargador GRU
 - Recolecta telemetría diagnóstica de arranque (UEFI/BIOS, DMI, CPU, RAM, discos, red) y envía el reporte directamente a **`https://support.croket.tech/api/v1/reports`**, o guarda un paquete JSON offline en el pendrive si no hay enlace Ethernet.
 
 ### Fase 8 — ISO de reparación, mantenimiento y utilidades IT de serie (Completada)
-- **`CroketWorld-IT-Repair-2026.iso`** incluida de serie en el catálogo e instalable con un comando (`ventoy2026 repair install`) o desde el menú interactivo / WinForms.
+- **`CroketWorld-IT-Repair-2026.iso`** se instala con `ventoy2026 repair install`, el menú interactivo o WinForms cuando está en la carpeta `isos`. Todavía no hay una descarga publicada.
 - Incluye guion generador (`iso-builders/build-it-repair-iso.sh`) y arquitectura documentada (`Ventoy2026/docs/PHASE7_AND_8_ISO_ARCHITECTURE.md`) con herramientas de diagnóstico SMART/NVMe, prueba de RAM, reparación de bootloader UEFI/MBR, recuperación de particiones, clonación de discos y acceso directo a la herramienta de soporte `F8`.
 
 ---

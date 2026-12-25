@@ -14,6 +14,7 @@ public sealed class IsoCatalogService : IIsoCatalogService
     private readonly LocalizationService _loc;
     private readonly IVentoyImageManager _imageManager;
     private readonly HttpClient _http;
+    private readonly IReadOnlyList<OfficialIsoEntry> _catalog;
 
     private static readonly OfficialIsoEntry[] Catalog =
     [
@@ -24,13 +25,14 @@ public sealed class IsoCatalogService : IIsoCatalogService
             Category: IsoCategory.CroketWorld,
             Architecture: "x86_64",
             FileName: "CroketWorld-IT-Repair-2026.iso",
-            OfficialDownloadUrl: "https://releases.croket.tech/isos/CroketWorld-IT-Repair-2026.iso",
-            ChecksumSha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            OfficialDownloadUrl: "",
+            ChecksumSha256: "",
             EstimatedSizeMb: 780,
             SuggestedAlias: "CroketWorld IT Repair & Maintenance 2026",
             DefaultFolder: "ISO",
             Description: "Default IT repair, SMART/NVMe diagnostics, partition recovery, Windows boot repair & network toolkit.",
-            IsBundledCroketIso: true
+            IsBundledCroketIso: true,
+            UnavailableReason: "This ISO has not been published yet. Build it with iso-builders/build-it-repair-iso.sh and place it in the isos folder next to the program."
         ),
         new(
             Id: "croket-support-2026",
@@ -39,111 +41,119 @@ public sealed class IsoCatalogService : IIsoCatalogService
             Category: IsoCategory.CroketWorld,
             Architecture: "x86_64",
             FileName: "croket-support.iso",
-            OfficialDownloadUrl: "https://releases.croket.tech/isos/croket-support.iso",
-            ChecksumSha256: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            OfficialDownloadUrl: "",
+            ChecksumSha256: "",
             EstimatedSizeMb: 118,
             SuggestedAlias: "Soporte CroketWorld (support.croket.tech)",
             DefaultFolder: "ventoy",
             Description: "Lightweight bootable .NET 11 console with generic Ethernet drivers to submit error reports to support.croket.tech.",
-            IsBundledCroketIso: true
+            IsBundledCroketIso: true,
+            UnavailableReason: "This ISO has not been published yet. Build it with iso-builders/build-support-iso.sh and place it in the isos folder next to the program."
         ),
         new(
             Id: "ubuntu-24.04-desktop",
-            Name: "Ubuntu 24.04.2 LTS Desktop",
-            Version: "24.04.2 LTS",
+            Name: "Ubuntu 24.04.5 LTS Desktop",
+            Version: "24.04.5.1 LTS",
             Category: IsoCategory.LinuxDesktop,
             Architecture: "amd64",
-            FileName: "ubuntu-24.04.2-desktop-amd64.iso",
-            OfficialDownloadUrl: "https://releases.ubuntu.com/24.04.2/ubuntu-24.04.2-desktop-amd64.iso",
-            ChecksumSha256: "d6dab0c3a657988501b4bd76f1297c053df710e06e0c3ae1601226683df2b24b",
-            EstimatedSizeMb: 6042,
-            SuggestedAlias: "Ubuntu 24.04.2 LTS Desktop",
+            FileName: "ubuntu-24.04.5.1-desktop-amd64.iso",
+            OfficialDownloadUrl: "https://releases.ubuntu.com/24.04/ubuntu-24.04.5.1-desktop-amd64.iso",
+            ChecksumSha256: "4da4a0c9035da8e68a59a838674f403f0a54472c78a83b4fb7f78d03588f85a7",
+            EstimatedSizeMb: 5961,
+            SuggestedAlias: "Ubuntu 24.04.5 LTS Desktop",
             DefaultFolder: "ISO",
-            Description: "Official Canonical Ubuntu Long Term Support Desktop image."
+            Description: "Official Canonical Ubuntu Long Term Support Desktop image.",
+            ChecksumSourceUrl: "https://releases.ubuntu.com/24.04/SHA256SUMS"
         ),
         new(
             Id: "ubuntu-24.04-server",
-            Name: "Ubuntu 24.04.2 LTS Live Server",
-            Version: "24.04.2 LTS",
+            Name: "Ubuntu 24.04.5 LTS Live Server",
+            Version: "24.04.5 LTS",
             Category: IsoCategory.LinuxServer,
             Architecture: "amd64",
-            FileName: "ubuntu-24.04.2-live-server-amd64.iso",
-            OfficialDownloadUrl: "https://releases.ubuntu.com/24.04.2/ubuntu-24.04.2-live-server-amd64.iso",
-            ChecksumSha256: "d6dab0c3a657988501b4bd76f1297c053df710e06e0c3ae1601226683df2b24c",
-            EstimatedSizeMb: 2680,
-            SuggestedAlias: "Ubuntu 24.04.2 LTS Server",
+            FileName: "ubuntu-24.04.5-live-server-amd64.iso",
+            OfficialDownloadUrl: "https://releases.ubuntu.com/24.04/ubuntu-24.04.5-live-server-amd64.iso",
+            ChecksumSha256: "97f3d7ffb032c3eb3b23d2c8be9cc76e60c2c1f2c0146ba5ba9fe01cafae0fd8",
+            EstimatedSizeMb: 3891,
+            SuggestedAlias: "Ubuntu 24.04.5 LTS Server",
             DefaultFolder: "ISO",
-            Description: "Official Ubuntu Server installer with cloud-init autoinstall support."
+            Description: "Official Ubuntu Server installer with cloud-init autoinstall support.",
+            ChecksumSourceUrl: "https://releases.ubuntu.com/24.04/SHA256SUMS"
         ),
         new(
             Id: "debian-12-netinst",
             Name: "Debian 12 Bookworm Netinst",
-            Version: "12.9.0",
+            Version: "12.15.0",
             Category: IsoCategory.LinuxServer,
             Architecture: "amd64",
-            FileName: "debian-12.9.0-amd64-netinst.iso",
-            OfficialDownloadUrl: "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-12.9.0-amd64-netinst.iso",
-            ChecksumSha256: "1257373c706d8c07e6917942736a865dfff557d21d76ea3040bb1039eb72a054",
-            EstimatedSizeMb: 648,
-            SuggestedAlias: "Debian 12.9 Bookworm",
+            FileName: "debian-12.15.0-amd64-netinst.iso",
+            OfficialDownloadUrl: "https://cdimage.debian.org/cdimage/archive/12.15.0/amd64/iso-cd/debian-12.15.0-amd64-netinst.iso",
+            ChecksumSha256: "cd4462c06aa8892e692c0c4b9c17802f38c8ab8690e85cbfb5ccaa5956e9af17",
+            EstimatedSizeMb: 677,
+            SuggestedAlias: "Debian 12.15 Bookworm",
             DefaultFolder: "ISO",
-            Description: "Official Debian network installer compatible with Preseed unattended deployments."
+            Description: "Official Debian network installer compatible with Preseed unattended deployments.",
+            ChecksumSourceUrl: "https://cdimage.debian.org/cdimage/archive/12.15.0/amd64/iso-cd/SHA256SUMS"
         ),
         new(
-            Id: "fedora-41-workstation",
-            Name: "Fedora 41 Workstation Live",
-            Version: "41-1.4",
+            Id: "fedora-44-workstation",
+            Name: "Fedora 44 Workstation Live",
+            Version: "44-1.7",
             Category: IsoCategory.LinuxDesktop,
             Architecture: "x86_64",
-            FileName: "Fedora-Workstation-Live-x86_64-41-1.4.iso",
-            OfficialDownloadUrl: "https://download.fedoraproject.org/pub/fedora/linux/releases/41/Workstation/x86_64/iso/Fedora-Workstation-Live-x86_64-41-1.4.iso",
-            ChecksumSha256: "4b6637e728b51b849e13895d102a5968a51773789c6f7f9e1586f7c27c694b21",
-            EstimatedSizeMb: 2450,
-            SuggestedAlias: "Fedora 41 Workstation",
+            FileName: "Fedora-Workstation-Live-44-1.7.x86_64.iso",
+            OfficialDownloadUrl: "https://download.fedoraproject.org/pub/fedora/linux/releases/44/Workstation/x86_64/iso/Fedora-Workstation-Live-44-1.7.x86_64.iso",
+            ChecksumSha256: "1620295f6a00c27c3208f0c00b8ece4eab1ec69b9002152d97488bf26a426ddf",
+            EstimatedSizeMb: 2720,
+            SuggestedAlias: "Fedora 44 Workstation",
             DefaultFolder: "ISO",
-            Description: "Official Fedora Workstation Live image with Kickstart support."
+            Description: "Official Fedora Workstation Live image with Kickstart support.",
+            ChecksumSourceUrl: "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Workstation/x86_64/iso/Fedora-Workstation-44-1.7-x86_64-CHECKSUM"
         ),
         new(
             Id: "linuxmint-22-cinnamon",
-            Name: "Linux Mint 22.1 Cinnamon",
-            Version: "22.1 Xia",
+            Name: "Linux Mint 22.3 Cinnamon",
+            Version: "22.3",
             Category: IsoCategory.LinuxDesktop,
             Architecture: "64bit",
-            FileName: "linuxmint-22.1-cinnamon-64bit.iso",
-            OfficialDownloadUrl: "https://mirrors.edge.kernel.org/linuxmint/stable/22.1/linuxmint-22.1-cinnamon-64bit.iso",
-            ChecksumSha256: "c541f277c645a659220e01831231214264f72c38f8651071f17f9e73f01189ab",
-            EstimatedSizeMb: 2890,
-            SuggestedAlias: "Linux Mint 22.1 Cinnamon",
+            FileName: "linuxmint-22.3-cinnamon-64bit.iso",
+            OfficialDownloadUrl: "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso",
+            ChecksumSha256: "a081ab202cfda17f6924128dbd2de8b63518ac0531bcfe3f1a1b88097c459bd4",
+            EstimatedSizeMb: 2948,
+            SuggestedAlias: "Linux Mint 22.3 Cinnamon",
             DefaultFolder: "ISO",
-            Description: "Official Linux Mint LTS desktop edition with Cinnamon."
+            Description: "Official Linux Mint LTS desktop edition with Cinnamon.",
+            ChecksumSourceUrl: "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt"
         ),
         new(
-            Id: "archlinux-latest",
-            Name: "Arch Linux Rolling ISO",
-            Version: "2026.01.01",
+            Id: "archlinux-2026.12",
+            Name: "Arch Linux 2026.12.01",
+            Version: "2026.12.01",
             Category: IsoCategory.LinuxDesktop,
             Architecture: "x86_64",
-            FileName: "archlinux-x86_64.iso",
-            OfficialDownloadUrl: "https://geo.mirror.pkgbuild.com/iso/latest/archlinux-x86_64.iso",
-            ChecksumSha256: "8d24c9b498115f039235052ab5e11c30829fa12c5674ef124f27430df902f40a",
-            EstimatedSizeMb: 1120,
-            SuggestedAlias: "Arch Linux Rolling",
+            FileName: "archlinux-2026.12.01-x86_64.iso",
+            OfficialDownloadUrl: "https://archive.archlinux.org/iso/2026.12.01/archlinux-2026.12.01-x86_64.iso",
+            ChecksumSha256: "f8afaefe7db7f33017f6b510526f565867b4482977c68e8b2d3b6471f274f468",
+            EstimatedSizeMb: 1271,
+            SuggestedAlias: "Arch Linux 2026.12.01",
             DefaultFolder: "ISO",
-            Description: "Official Arch Linux rolling live/install image."
+            Description: "Official Arch Linux rolling live/install image.",
+            ChecksumSourceUrl: "https://archive.archlinux.org/iso/2026.12.01/sha256sums.txt"
         ),
         new(
-            Id: "alpine-3.21-extended",
+            Id: "alpine-3.25-extended",
             Name: "Alpine Linux Extended",
-            Version: "3.21.2",
+            Version: "3.25.1",
             Category: IsoCategory.LinuxServer,
             Architecture: "x86_64",
-            FileName: "alpine-extended-3.21.2-x86_64.iso",
-            OfficialDownloadUrl: "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/x86_64/alpine-extended-3.21.2-x86_64.iso",
-            ChecksumSha256: "3a81e7f4a4551dc1173b3e820f29301e63b4c3977b7e5c6271253a6e7c5a1829",
-            EstimatedSizeMb: 860,
-            SuggestedAlias: "Alpine Linux 3.21 Extended",
+            FileName: "alpine-extended-3.25.1-x86_64.iso",
+            OfficialDownloadUrl: "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86_64/alpine-extended-3.25.1-x86_64.iso",
+            ChecksumSha256: "13aafcc944ad8d6a57c1ebc1b1c732f898cf7a32a093109e06c58b665d110a08",
+            EstimatedSizeMb: 1503,
+            SuggestedAlias: "Alpine Linux 3.25 Extended",
             DefaultFolder: "ISO",
-            Description: "Ultra-lightweight security-oriented Linux with broad hardware drivers."
+            Description: "Ultra-lightweight security-oriented Linux with broad hardware drivers.",
+            ChecksumSourceUrl: "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/latest-releases.yaml"
         ),
         new(
             Id: "windows-11-24h2-es",
@@ -153,44 +163,48 @@ public sealed class IsoCatalogService : IIsoCatalogService
             Architecture: "x64",
             FileName: "Win11_24H2_Spanish_x64.iso",
             OfficialDownloadUrl: "https://www.microsoft.com/software-download/windows11",
-            ChecksumSha256: "f48554959c03904c2459835763a0214c995271535129273198237451982374aa",
+            ChecksumSha256: "",
             EstimatedSizeMb: 5540,
             SuggestedAlias: "Windows 11 24H2 (Official)",
             DefaultFolder: "",
-            Description: "Official Windows 11 24H2 x64 image (compatible with Phase 4 autounattend.xml + LabConfig bypass)."
+            Description: "Official Windows 11 24H2 x64 image (compatible with Phase 4 autounattend.xml + LabConfig bypass).",
+            UnavailableReason: "Microsoft does not offer a permanent direct link. Download the ISO from https://www.microsoft.com/software-download/windows11 and add it with: images add."
         ),
         new(
-            Id: "clonezilla-live-3.2",
+            Id: "clonezilla-live-3.3",
             Name: "Clonezilla Live",
-            Version: "3.2.0-5",
+            Version: "3.3.5-12",
             Category: IsoCategory.RescueIT,
             Architecture: "amd64",
-            FileName: "clonezilla-live-3.2.0-5-amd64.iso",
-            OfficialDownloadUrl: "https://downloads.sourceforge.net/project/clonezilla/clonezilla_live_stable/3.2.0-5/clonezilla-live-3.2.0-5-amd64.iso",
-            ChecksumSha256: "7f42a69c18a39187344f9b078671235f8a22f3c86182c42f1289b37a0b6c29d1",
-            EstimatedSizeMb: 412,
-            SuggestedAlias: "Clonezilla Live 3.2",
+            FileName: "clonezilla-live-3.3.5-12-amd64.iso",
+            OfficialDownloadUrl: "https://downloads.sourceforge.net/project/clonezilla/clonezilla_live_stable/3.3.5-12/clonezilla-live-3.3.5-12-amd64.iso",
+            ChecksumSha256: "d8f41acfa1cd7c97e6f1d6a661aaa5cfe951066667f3913a326993d1640a4a1c",
+            EstimatedSizeMb: 503,
+            SuggestedAlias: "Clonezilla Live 3.3",
             DefaultFolder: "ISO",
-            Description: "Official disk imaging, cloning and bare-metal backup utility."
+            Description: "Official disk imaging, cloning and bare-metal backup utility.",
+            ChecksumSourceUrl: "https://clonezilla.org/downloads/stable/checksums.php"
         ),
         new(
-            Id: "systemrescue-11",
+            Id: "systemrescue-13",
             Name: "SystemRescue",
-            Version: "11.03",
+            Version: "13.04",
             Category: IsoCategory.RescueIT,
             Architecture: "amd64",
-            FileName: "systemrescue-11.03-amd64.iso",
-            OfficialDownloadUrl: "https://fastly-cdn.system-rescue.org/releases/11.03/systemrescue-11.03-amd64.iso",
-            ChecksumSha256: "9b1a5c7e83f0192b103f7a440f012388673e211a8431234a54670a1b8c9d0e1f",
-            EstimatedSizeMb: 920,
-            SuggestedAlias: "SystemRescue 11.03",
+            FileName: "systemrescue-13.04-amd64.iso",
+            OfficialDownloadUrl: "https://fastly-cdn.system-rescue.org/releases/13.04/systemrescue-13.04-amd64.iso",
+            ChecksumSha256: "0bceef177de6a39b7088a2625ab9100b953470d02948a03fe81f5ee9dba68938",
+            EstimatedSizeMb: 1384,
+            SuggestedAlias: "SystemRescue 13.04",
             DefaultFolder: "ISO",
-            Description: "Official Arch-based system repair and data recovery live environment."
+            Description: "Official Arch-based system repair and data recovery live environment.",
+            ChecksumSourceUrl: "https://www.system-rescue.org/releases/13.04/systemrescue-13.04-amd64.iso.sha256"
         )
     ];
 
-    public IsoCatalogService(LocalizationService loc, IVentoyImageManager imageManager, HttpClient? httpClient = null)
+    public IsoCatalogService(LocalizationService loc, IVentoyImageManager imageManager, HttpClient? httpClient = null, IReadOnlyList<OfficialIsoEntry>? catalog = null)
     {
+        _catalog = catalog ?? Catalog;
         _loc = loc;
         _imageManager = imageManager;
         _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromHours(2) };
@@ -201,12 +215,17 @@ public sealed class IsoCatalogService : IIsoCatalogService
     }
 
     public IReadOnlyList<OfficialIsoEntry> GetCatalog(IsoCategory? category = null) =>
-        category is null
-            ? Catalog
-            : Catalog.Where(c => c.Category == category.Value).ToList();
+        _catalog.Where(c => IsAvailable(c) && (category is null || c.Category == category.Value)).ToList();
+
+    /// <summary>True when the ISO has an official download or a local copy in the isos folder.</summary>
+    private static bool IsAvailable(OfficialIsoEntry entry) =>
+        entry.UnavailableReason is null || File.Exists(GetLocalBundledPath(entry));
+
+    private static string GetLocalBundledPath(OfficialIsoEntry entry) =>
+        Path.Combine(AppContext.BaseDirectory, "isos", entry.FileName);
 
     public OfficialIsoEntry? FindById(string id) =>
-        Catalog.FirstOrDefault(c => c.Id.Equals(id.Trim(), StringComparison.OrdinalIgnoreCase));
+        _catalog.FirstOrDefault(c => c.Id.Equals(id.Trim(), StringComparison.OrdinalIgnoreCase));
 
     public async Task<OperationResult> DownloadAndInstallAsync(
         CatalogDownloadRequest request,
@@ -223,6 +242,8 @@ public sealed class IsoCatalogService : IIsoCatalogService
             var entry = FindById(id);
             if (entry is null)
                 return OperationResult.Fail($"Unknown catalog ISO ID: '{id}'.");
+            if (!IsAvailable(entry))
+                return OperationResult.Fail($"{entry.Name}: {entry.UnavailableReason}");
             entries.Add(entry);
         }
 
@@ -372,7 +393,7 @@ public sealed class IsoCatalogService : IIsoCatalogService
         CancellationToken ct)
     {
         // Check if a bundled local copy already exists next to the executable (for CroketWorld ISOs)
-        var localBundled = Path.Combine(AppContext.BaseDirectory, "isos", entry.FileName);
+        var localBundled = GetLocalBundledPath(entry);
         if (File.Exists(localBundled))
         {
             File.Copy(localBundled, destinationPath, overwrite: true);
@@ -385,32 +406,45 @@ public sealed class IsoCatalogService : IIsoCatalogService
             return OperationResult.Fail($"HTTP {(int)response.StatusCode} downloading {entry.OfficialDownloadUrl}");
 
         var totalBytes = response.Content.Headers.ContentLength ?? (entry.EstimatedSizeMb * 1024L * 1024L);
-        await using var netStream = await response.Content.ReadAsStreamAsync(ct);
-        await using var fileStream = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, 1024 * 1024, useAsync: true);
-        using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
 
-        var buffer = new byte[1024 * 1024];
-        long downloaded = 0;
-        int read;
-        while ((read = await netStream.ReadAsync(buffer, ct)) > 0)
+        // Download next to the target and rename at the end, so a failed or tampered download never looks bootable.
+        var partialPath = destinationPath + ".part";
+        try
         {
-            await fileStream.WriteAsync(buffer.AsMemory(0, read), ct);
-            if (verifySha256)
-                sha.AppendData(buffer, 0, read);
-
-            downloaded += read;
-            var ratio = totalBytes > 0 ? Math.Min(1.0, (double)downloaded / totalBytes) : 0.5;
-            var pct = Math.Min(92, basePct + (int)Math.Round(ratio * spanPct));
-            progress?.Report(new OperationProgress(pct, $"{entry.FileName} ({downloaded / (1024 * 1024)} MB)"));
-        }
-
-        if (verifySha256 && !string.IsNullOrWhiteSpace(entry.ChecksumSha256))
-        {
-            var actualHash = Convert.ToHexStringLower(sha.GetHashAndReset());
-            if (!actualHash.Equals(entry.ChecksumSha256, StringComparison.OrdinalIgnoreCase))
+            using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            await using (var netStream = await response.Content.ReadAsStreamAsync(ct))
+            await using (var fileStream = new FileStream(partialPath, FileMode.Create, FileAccess.Write, FileShare.None, 1024 * 1024, useAsync: true))
             {
-                return OperationResult.Fail($"SHA-256 mismatch for {entry.FileName}. Expected {entry.ChecksumSha256[..12]}..., got {actualHash[..12]}...");
+                var buffer = new byte[1024 * 1024];
+                long downloaded = 0;
+                int read;
+                while ((read = await netStream.ReadAsync(buffer, ct)) > 0)
+                {
+                    await fileStream.WriteAsync(buffer.AsMemory(0, read), ct);
+                    if (verifySha256)
+                        sha.AppendData(buffer, 0, read);
+
+                    downloaded += read;
+                    var ratio = totalBytes > 0 ? Math.Min(1.0, (double)downloaded / totalBytes) : 0.5;
+                    var pct = Math.Min(92, basePct + (int)Math.Round(ratio * spanPct));
+                    progress?.Report(new OperationProgress(pct, $"{entry.FileName} ({downloaded / (1024 * 1024)} MB)"));
+                }
             }
+
+            if (verifySha256)
+            {
+                var actualHash = Convert.ToHexStringLower(sha.GetHashAndReset());
+                if (!actualHash.Equals(entry.ChecksumSha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    return OperationResult.Fail($"SHA-256 mismatch for {entry.FileName}. Expected {entry.ChecksumSha256}, got {actualHash}.");
+                }
+            }
+
+            File.Move(partialPath, destinationPath, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(partialPath);
         }
 
         return OperationResult.Ok();

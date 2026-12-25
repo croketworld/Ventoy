@@ -36,7 +36,8 @@ public sealed class IsoCatalogAndLocalizationTests : IDisposable
         var catalog = new IsoCatalogService(loc, imgMgr);
 
         var all = catalog.GetCatalog();
-        Assert.True(all.Count >= 10);
+        Assert.Equal(9, all.Count);
+        Assert.DoesNotContain(all, e => e.IsBundledCroketIso || e.Category == IsoCategory.Windows);
 
         var repair = catalog.FindById("croket-it-repair-2026");
         var support = catalog.FindById("croket-support-2026");
@@ -52,6 +53,45 @@ public sealed class IsoCatalogAndLocalizationTests : IDisposable
         var linuxDesktop = catalog.GetCatalog(IsoCategory.LinuxDesktop);
         Assert.NotEmpty(linuxDesktop);
         Assert.All(linuxDesktop, e => Assert.Equal(IsoCategory.LinuxDesktop, e.Category));
+    }
+
+    [Fact]
+    public void IsoCatalog_OfferedEntriesHaveChecksumAndOfficialSource()
+    {
+        var loc = new LocalizationService(AppLanguage.English);
+        var all = new IsoCatalogService(loc, new VentoyImageManager(loc)).GetCatalog();
+
+        Assert.All(all, e =>
+        {
+            Assert.Matches("^[0-9a-f]{64}$", e.ChecksumSha256);
+            Assert.EndsWith("/" + e.FileName, e.OfficialDownloadUrl, StringComparison.Ordinal);
+            Assert.StartsWith("https://", e.OfficialDownloadUrl, StringComparison.Ordinal);
+            Assert.StartsWith("https://", e.ChecksumSourceUrl, StringComparison.Ordinal);
+        });
+        Assert.Equal(all.Count, all.Select(e => e.ChecksumSha256).Distinct().Count());
+    }
+
+    [Theory]
+    [InlineData("croket-it-repair-2026")]
+    [InlineData("croket-support-2026")]
+    [InlineData("windows-11-24h2-es")]
+    public async Task IsoCatalog_DownloadAndInstallAsync_RejectsUnavailableIsoWithoutNetworkOrFiles(string id)
+    {
+        var usbMount = Path.Combine(_tempRoot, "usb-unavailable");
+        Directory.CreateDirectory(usbMount);
+        var drive = new UsbDriveInfo { DevicePath = "/dev/sdb", DriveLetterOrMount = "E:", Name = "USB", DataPartitionMountPoint = usbMount, IsVentoyInstalled = true };
+        var loc = new LocalizationService(AppLanguage.English);
+        using var handler = new StubHttpMessageHandler(_ => throw new InvalidOperationException("No request expected."));
+        using var http = new HttpClient(handler);
+        var catalog = new IsoCatalogService(loc, new VentoyImageManager(loc), http);
+
+        foreach (var dryRun in new[] { true, false })
+        {
+            var result = await catalog.DownloadAndInstallAsync(new CatalogDownloadRequest(drive, [id], DryRun: dryRun));
+            Assert.False(result.Success);
+        }
+
+        Assert.Empty(Directory.GetFileSystemEntries(usbMount));
     }
 
     [Fact]
@@ -77,28 +117,30 @@ public sealed class IsoCatalogAndLocalizationTests : IDisposable
             ImageOrder = ["/Existing.iso"]
         });
 
-        // croket-it-repair-2026 SHA-256 equals SHA-256 of empty byte array (e3b0c442...)
         using var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
         {
-            Content = new ByteArrayContent([])
+            Content = new ByteArrayContent(Encoding.UTF8.GetBytes("test-iso"))
         });
         using var http = new HttpClient(handler);
 
-        var catalog = new IsoCatalogService(loc, imgMgr, http);
+        var payload = Encoding.UTF8.GetBytes("test-iso");
+        var entry = new IsoCatalogService(loc, imgMgr, http).FindById("alpine-3.25-extended")!
+            with { ChecksumSha256 = Convert.ToHexStringLower(SHA256.HashData(payload)) };
+        var catalog = new IsoCatalogService(loc, imgMgr, http, [entry]);
         var result = await catalog.DownloadAndInstallAsync(new CatalogDownloadRequest(
             Drive: drive,
-            OrderedCatalogIds: ["croket-it-repair-2026"],
+            OrderedCatalogIds: ["alpine-3.25-extended"],
             TargetFolder: "ISO",
             InsertPosition: IsoInsertPosition.Top,
             VerifySha256: true,
             DryRun: false));
 
         Assert.True(result.Success, result.Message);
-        Assert.True(File.Exists(Path.Combine(usbMount, "ISO", "CroketWorld-IT-Repair-2026.iso")));
+        Assert.True(File.Exists(Path.Combine(usbMount, "ISO", entry.FileName)));
 
         var menu = await imgMgr.LoadBootMenuConfigAsync(drive);
-        Assert.Equal(["/ISO/CroketWorld-IT-Repair-2026.iso", "/Existing.iso"], menu.ImageOrder);
-        Assert.Equal("CroketWorld IT Repair & Maintenance 2026", menu.Aliases["/ISO/CroketWorld-IT-Repair-2026.iso"]);
+        Assert.Equal([$"/ISO/{entry.FileName}", "/Existing.iso"], menu.ImageOrder);
+        Assert.Equal(entry.SuggestedAlias, menu.Aliases[$"/ISO/{entry.FileName}"]);
     }
 
     [Fact]
@@ -132,6 +174,7 @@ public sealed class IsoCatalogAndLocalizationTests : IDisposable
 
         Assert.False(result.Success);
         Assert.Contains("SHA-256 mismatch", result.Message, StringComparison.Ordinal);
+        Assert.Empty(Directory.GetFiles(usbMount, "*", SearchOption.AllDirectories));
     }
 
     [Fact]

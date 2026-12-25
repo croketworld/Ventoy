@@ -33,7 +33,9 @@ public sealed record OfficialIsoEntry(
     string SuggestedAlias,
     string DefaultFolder,
     string Description,
-    bool IsBundledCroketIso = false
+    bool IsBundledCroketIso = false,
+    string ChecksumSourceUrl = "",
+    string? UnavailableReason = null
 );
 
 public sealed record CatalogDownloadRequest(

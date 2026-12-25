@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowDown, ArrowUp, Check, Download, Globe, Plus, ShieldCheck, Wrench } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Download, Globe, Plus, ShieldCheck } from 'lucide-react';
 import {
   BUILTIN_AND_SAMPLE_TRANSLATION_PACKS,
   OFFICIAL_ISO_CATALOG,
@@ -46,9 +46,8 @@ export const CatalogAndTranslationsPanel: React.FC<CatalogAndTranslationsPanelPr
   const isEs = lang === 'es';
   const [driveId, setDriveId] = useState(installedDrives[0]?.id ?? '');
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | CatalogCategory>('ALL');
-  const [dropdownPickId, setDropdownPickId] = useState(OFFICIAL_ISO_CATALOG[2]?.id ?? '');
+  const [dropdownPickId, setDropdownPickId] = useState(OFFICIAL_ISO_CATALOG[0]?.id ?? '');
   const [selectedIds, setSelectedIds] = useState<string[]>([
-    'croket-it-repair-2026',
     'ubuntu-24.04-desktop'
   ]);
   const [insertPosition, setInsertPosition] = useState<'top' | 'bottom'>('bottom');
@@ -116,25 +115,6 @@ export const CatalogAndTranslationsPanel: React.FC<CatalogAndTranslationsPanelPr
     const cli = `${exeName} catalog download --drive ${driveLetter} --ids ${selectedIds.join(',')} --position ${insertPosition} --folder ${targetFolder || 'ISO'}${dryRun ? ' --dry-run' : ''} --json-progress`;
 
     onRunCatalogDownload(targetDrive, selectedIds, insertPosition, cli, merged, targetDrive.menuConfig);
-  };
-
-  const handleQuickRepairAndSupport = () => {
-    if (!targetDrive) return;
-    const repairEntry = OFFICIAL_ISO_CATALOG.find(c => c.id === 'croket-it-repair-2026')!;
-    const relPath = `/ISO/${repairEntry.fileName}`;
-    const newItem: BootImageItem = {
-      relativePath: relPath,
-      fileName: repairEntry.fileName,
-      sizeMb: repairEntry.sizeMb,
-      alias: repairEntry.suggestedAlias
-    };
-    const merged = [
-      ...targetDrive.images.filter(i => i.relativePath.toLowerCase() !== relPath.toLowerCase()),
-      newItem
-    ];
-    const driveLetter = getDriveLetter(targetDrive, os);
-    const cli = `${exeName} repair install --drive ${driveLetter} --include-support${dryRun ? ' --dry-run' : ''} --json-progress`;
-    onRunCatalogDownload(targetDrive, ['croket-it-repair-2026', 'croket-support-2026'], 'bottom', cli, merged, targetDrive.menuConfig);
   };
 
   const handleImportPack = () => {
@@ -235,15 +215,6 @@ export const CatalogAndTranslationsPanel: React.FC<CatalogAndTranslationsPanelPr
                   : 'Use the dropdown or multi-select checklist to download official OS ISOs (SHA-256 verified) in your exact Ventoy boot order.'}
               </p>
             </div>
-            <button
-              type="button"
-              disabled={busy || !targetDrive}
-              onClick={handleQuickRepairAndSupport}
-              className="flex items-center gap-1.5 rounded border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20 disabled:opacity-40"
-            >
-              <Wrench className="h-3.5 w-3.5" />
-              <span>{isEs ? 'Instalar ISO IT Repair + Soporte F8' : 'Install IT Repair + F8 Support ISO'}</span>
-            </button>
           </div>
 
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -270,11 +241,9 @@ export const CatalogAndTranslationsPanel: React.FC<CatalogAndTranslationsPanelPr
                 className="w-full rounded border border-[#243040] bg-[#131C27] px-2.5 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
               >
                 <option value="ALL">{isEs ? 'Todas las categorías' : 'All categories'}</option>
-                <option value="Windows">Windows</option>
                 <option value="LinuxDesktop">Linux Desktop</option>
                 <option value="LinuxServer">Linux Server</option>
                 <option value="RescueIT">Rescue / IT</option>
-                <option value="CroketWorld">CroketWorld (Fases 7 & 8)</option>
               </select>
             </div>
             <div>

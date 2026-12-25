@@ -426,7 +426,8 @@ public sealed class IsoCatalogService : IIsoCatalogService
 
         var totalBytes = response.Content.Headers.ContentLength ?? (entry.EstimatedSizeMb * 1024L * 1024L);
 
-        var free = new DriveInfo(Path.GetFullPath(destinationPath)).AvailableFreeSpace;
+        // Linux needs a folder that exists, and the file is not there yet.
+        var free = new DriveInfo(Path.GetDirectoryName(Path.GetFullPath(destinationPath))!).AvailableFreeSpace;
         if (totalBytes > free)
         {
             return OperationResult.Fail(_loc.T("catalog.no_space", entry.FileName, totalBytes >> 20, free >> 20));

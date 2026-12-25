@@ -186,6 +186,7 @@ public sealed class CommandLineParserAndExecutorTests
                 PhysicalDriveNumber = 3,
                 DriveLetterOrMount = "G:",
                 Name = "Clean USB",
+                HardwareId = "U|0000000005\u0006\u0018",
                 SizeBytes = 16L * 1024 * 1024 * 1024,
                 IsVentoyInstalled = false
             }
@@ -228,7 +229,11 @@ public sealed class CommandLineParserAndExecutorTests
 
         // 5. A drive that is no longer the chosen one is not written
         Assert.Equal(2, await executor.ExecuteAsync(CommandLineParser.Parse(["install", "--drive", "G:", "--hardware-id", "other", "--yes", "--json"])));
+        Assert.Equal(2, await executor.ExecuteAsync(CommandLineParser.Parse(["install", "--drive", "G:", "--hardware-id", "U|0000000006", "--yes", "--json"])));
+        Assert.Equal(2, await executor.ExecuteAsync(CommandLineParser.Parse(["install", "--drive", "G:", "--hardware-id", "V|0000000005", "--yes", "--json"])));
         Assert.Single(fakeBackend.Installs);
+        Assert.Equal(0, await executor.ExecuteAsync(CommandLineParser.Parse(["install", "--drive", "G:", "--hardware-id", "U|0000000005", "--yes", "--json"])));
+        Assert.Equal(2, fakeBackend.Installs.Count);
 
         // 6. Update --all fails if one of them fails, also with JSON, and goes on with the rest
         fakeBackend.FailingDrive = "E:";

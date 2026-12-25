@@ -172,7 +172,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
             return Fail(cmd, loc.T("cli.error.drive_not_found", cmd.DriveTarget), 2);
         }
 
-        if (cmd.HardwareId is not null && cmd.HardwareId != drive.HardwareId)
+        if (cmd.HardwareId is not null && !HardwareIdentity.Matches(cmd.HardwareId, drive.HardwareId))
         {
             return Fail(cmd, loc.T("drive.changed", cmd.DriveTarget), 2);
         }

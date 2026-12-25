@@ -78,7 +78,7 @@ public sealed class LinuxDriveDetector(IProcessRunner runner, Func<string, bool>
         return new UsbDriveInfo
         {
             DevicePath = path,
-            HardwareId = $"{ReadText(device, "wwn")}|{ReadText(device, "serial")}",
+            HardwareId = HardwareIdentity.Clean($"{ReadText(device, "wwn")}|{ReadText(device, "serial")}"),
             DriveLetterOrMount = path,
             Name = ReadText(device, "model") ?? "USB Storage Device",
             VolumeLabel = partitions.Count > 0 ? ReadText(partitions[0], "label") : null,

@@ -76,7 +76,7 @@ public sealed record UsbDriveInfo
     {
         ArgumentNullException.ThrowIfNull(other);
         return DevicePath == other.DevicePath
-            && HardwareId == other.HardwareId
+            && HardwareIdentity.Clean(HardwareId) == HardwareIdentity.Clean(other.HardwareId)
             && Name == other.Name
             && SizeBytes == other.SizeBytes;
     }

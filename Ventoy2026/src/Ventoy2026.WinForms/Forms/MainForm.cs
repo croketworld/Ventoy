@@ -1,5 +1,6 @@
 using Ventoy2026.Core.Localization;
 using Ventoy2026.Core.Models;
+using Ventoy2026.Core.Services;
 using Ventoy2026.WinForms.Services;
 
 namespace Ventoy2026.WinForms.Forms;
@@ -63,8 +64,15 @@ public sealed partial class MainForm : Form
 
     private async Task RefreshDrivesAndTabsAsync()
     {
-        var drives = await _cli.ListDrivesAsync(installedOnly: false, CurrentLocaleCode, SetLastCommand);
-        _allDrives = [.. drives];
+        _allDrives = [];
+        try
+        {
+            _allDrives = [.. await _cli.ListDrivesAsync(installedOnly: false, CurrentLocaleCode, SetLastCommand)];
+        }
+        catch (DriveDetectionException exception)
+        {
+            MessageBox.Show(this, exception.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
 
         BindInstallDrives();
         BindUpdateDrives();
@@ -75,6 +83,19 @@ public sealed partial class MainForm : Form
         await LoadSelectedImagesDriveAsync();
         await LoadUnattendedDriveStateAsync();
         await LoadCatalogItemsAsync();
+    }
+
+    /// <inheritdoc />
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        if (_isBusy && e.CloseReason == CloseReason.UserClosing)
+        {
+            e.Cancel = true;
+            MessageBox.Show(this, _loc.T("install.wait"), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        base.OnFormClosing(e);
     }
 
     private async Task RunBusyAsync(string stageText, Func<Task> operation)

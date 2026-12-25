@@ -203,6 +203,8 @@ public sealed class LocalizationService
         ["drive.installed_tag"] = "instalado",
         ["drive.none_found"] = "No se detectaron pendrives USB conectados.",
         ["drive.none_installed"] = "No se detectó ningún pendrive con Ventoy instalado.",
+        ["drive.detection_failed"] = "No se han podido leer los pendrives: {0}",
+        ["drive.changed"] = "{0} ya no es el pendrive que elegiste. No se ha escrito nada. Vuelve a elegirlo.",
         ["drive.scanning"] = "Escaneando pendrives conectados...",
 
         ["update.header"] = "ACTUALIZAR VENTOY",
@@ -245,6 +247,20 @@ public sealed class LocalizationService
         ["install.confirm1"] = "ATENCIÓN: Se borrarán TODOS los datos de {0}. ¿Deseas continuar? (Y/N) [N]",
         ["install.confirm2"] = "SEGUNDA CONFIRMACIÓN: Esta acción destruirá todas las particiones de {0}. ¿Estás completamente seguro? (Y/N) [N]",
         ["install.cancelled"] = "Instalación cancelada por el usuario.",
+        ["install.unsupported.fs"] = "Windows no puede preparar el pendrive con ese sistema de archivos. Usa exFAT, NTFS, FAT32 o UDF.",
+        ["install.unsupported.cluster"] = "Ese tamaño de clúster no se puede aplicar en este sistema con ese formato. Usa el tamaño por defecto.",
+        ["install.unsupported.align"] = "Ventoy siempre alinea las particiones a 4 KB: no se puede desactivar.",
+        ["install.unsupported.label"] = "En Windows, el instalador de Ventoy siempre pone la etiqueta «Ventoy». Puedes cambiarla después en el Explorador.",
+        ["install.invalid.label"] = "La etiqueta puede tener hasta 11 letras sin acentos, números, guiones y guiones bajos, sin espacios.",
+        ["install.missing_tool"] = "Falta el programa {0}, necesario para ese formato. Instálalo y vuelve a intentarlo. No se ha escrito nada.",
+        ["install.package_incomplete"] = "La carpeta {0} no tiene la versión oficial de Ventoy completa (falta {1}). Descárgala de https://www.ventoy.net, descomprímela e indica su carpeta en la variable VENTOY_HOME.",
+        ["install.needs_admin"] = "Hacen falta permisos de administrador. Abre la aplicación como administrador y vuelve a intentarlo.",
+        ["install.exit_code"] = "el instalador de Ventoy ha terminado con el código {0}",
+        ["install.format_failed"] = "Ventoy está instalado, pero {0} no ha podido dar el formato elegido: {1}",
+        ["install.no_interrupt"] = "Se está escribiendo en el pendrive. No se puede interrumpir sin estropearlo: espera a que termine.",
+        ["install.wait"] = "Hay una operación en marcha. Espera a que termine para cerrar.",
+        ["install.press_enter"] = "Pulsa Intro para continuar, o 0 para volver",
+        ["install.cluster.only_default"] = "Con este formato y en este sistema, Ventoy elige el tamaño de clúster.",
         ["install.running"] = "Instalando Ventoy en {0}...",
         ["install.success"] = "¡Ventoy se ha instalado correctamente en {0}!",
         ["install.failed"] = "Error durante la instalación en {0}: {1}",
@@ -257,6 +273,9 @@ public sealed class LocalizationService
         ["progress.aligning"] = "Verificando alineación 4KB y firma de disco...",
         ["progress.syncing"] = "Sincronizando caché de disco...",
         ["progress.completed"] = "Operación finalizada.",
+        ["progress.writing"] = "Escribiendo en el pendrive...",
+        ["progress.partitions"] = "Creando las particiones...",
+        ["progress.data_partition"] = "Dando formato a la partición de datos...",
 
         ["images.select_drive.header"] = "IMÁGENES Y MENÚ DE ARRANQUE — SELECCIONAR PENDRIVE",
         ["images.select_drive.hint"] = "Selecciona el pendrive con Ventoy que deseas gestionar:",
@@ -330,7 +349,9 @@ public sealed class LocalizationService
 
         ["catalog.header"] = "DESCARGAR IMÁGENES ISO OFICIALES — {0}",
         ["catalog.downloading"] = "Descargando {0} ({1}/{2})...",
-        ["catalog.verified"] = "SHA-256 verificado para {0}.",
+        ["catalog.preview"] = "Se descargaría {0} y se comprobaría su SHA-256.",
+        ["catalog.no_space"] = "No cabe {0}: hacen falta {1} MB y quedan {2} MB libres.",
+        ["catalog.download_failed"] = "No se ha podido descargar {0}: {1}",
         ["catalog.completed"] = "{0} imagen(es) oficial(es) descargadas e insertadas en el orden de {1}.",
         ["catalog.pick_ids"] = "Introduce los números separados por coma en el orden deseado (ej. 1,3,2) o 0 para volver",
         ["catalog.pick_pos"] = "Posición de inserción en el menú Ventoy: 1=Al inicio (#1), 2=Al final [2]",
@@ -356,10 +377,10 @@ COMANDOS DE LÍNEA DE ARGUMENTOS:
       Opciones:
         --partition <mbr|gpt>           Tipo de partición (por defecto: mbr)
         --fs <exfat|ntfs|fat32|udf|...> Sistema de archivos (por defecto: exfat)
-        --cluster <default|2kb..32mb>   Tamaño de cluster (por defecto: default)
+        --cluster <default|2kb..32mb>   Tamaño de clúster; solo en Linux con exFAT, NTFS o FAT32
         --reserve <1gb|512mb>           Espacio reservado al final del disco
-        --align4k <true|false>          Alinear partición con 4KB (por defecto: true)
-        --label <nombre>                Etiqueta del volumen (por defecto: Ventoy)
+        --label <nombre>                Etiqueta del volumen; solo en Linux (por defecto: Ventoy)
+        --hardware-id <id>              Escribir solo si el pendrive tiene este identificador (sale en list --json)
         --yes                           Confirmar sin preguntas interactivas
         --dry-run                       Simular el proceso sin escribir en disco
         --json-progress                 Emitir progreso en JSON (para UI externa/WinForms)
@@ -463,6 +484,8 @@ EJEMPLOS:
         ["drive.installed_tag"] = "installed",
         ["drive.none_found"] = "No connected USB flash drives were detected.",
         ["drive.none_installed"] = "No USB drives with Ventoy installed were detected.",
+        ["drive.detection_failed"] = "The USB drives could not be read: {0}",
+        ["drive.changed"] = "{0} is no longer the drive you chose. Nothing was written. Choose it again.",
         ["drive.scanning"] = "Scanning connected USB drives...",
 
         ["update.header"] = "UPDATE VENTOY",
@@ -505,6 +528,20 @@ EJEMPLOS:
         ["install.confirm1"] = "WARNING: ALL data on {0} will be erased. Continue? (Y/N) [N]",
         ["install.confirm2"] = "DOUBLE CHECK: This will destroy all partitions on {0}. Are you completely sure? (Y/N) [N]",
         ["install.cancelled"] = "Installation cancelled by user.",
+        ["install.unsupported.fs"] = "Windows cannot prepare the drive with that filesystem. Use exFAT, NTFS, FAT32 or UDF.",
+        ["install.unsupported.cluster"] = "That cluster size cannot be applied on this system with that format. Use the default size.",
+        ["install.unsupported.align"] = "Ventoy always aligns the partitions to 4 KB: it cannot be turned off.",
+        ["install.unsupported.label"] = "On Windows, the Ventoy installer always sets the label \"Ventoy\". You can change it later in File Explorer.",
+        ["install.invalid.label"] = "The label can have up to 11 plain letters, digits, hyphens and underscores, without spaces.",
+        ["install.missing_tool"] = "The program {0}, needed for that format, is missing. Install it and try again. Nothing was written.",
+        ["install.package_incomplete"] = "The folder {0} does not have the complete official release of Ventoy ({1} is missing). Download it from https://www.ventoy.net, unpack it and set its folder in the variable VENTOY_HOME.",
+        ["install.needs_admin"] = "Administrator permission is needed. Open the application as administrator and try again.",
+        ["install.exit_code"] = "the Ventoy installer ended with code {0}",
+        ["install.format_failed"] = "Ventoy is installed, but {0} could not apply the chosen format: {1}",
+        ["install.no_interrupt"] = "The drive is being written. It cannot be stopped without breaking it: wait until it ends.",
+        ["install.wait"] = "An operation is running. Wait until it ends before closing.",
+        ["install.press_enter"] = "Press Enter to continue, or 0 to go back",
+        ["install.cluster.only_default"] = "With this format and on this system, Ventoy chooses the cluster size.",
         ["install.running"] = "Installing Ventoy on {0}...",
         ["install.success"] = "Ventoy was successfully installed on {0}!",
         ["install.failed"] = "Installation failed on {0}: {1}",
@@ -517,6 +554,9 @@ EJEMPLOS:
         ["progress.aligning"] = "Verifying 4KB alignment and disk signature...",
         ["progress.syncing"] = "Syncing disk buffers...",
         ["progress.completed"] = "Operation completed.",
+        ["progress.writing"] = "Writing to the drive...",
+        ["progress.partitions"] = "Creating the partitions...",
+        ["progress.data_partition"] = "Formatting the data partition...",
 
         ["images.select_drive.header"] = "IMAGES & BOOT MENU — SELECT USB DRIVE",
         ["images.select_drive.hint"] = "Select the Ventoy USB drive you want to manage:",
@@ -590,7 +630,9 @@ EJEMPLOS:
 
         ["catalog.header"] = "DOWNLOAD OFFICIAL OS ISO IMAGES — {0}",
         ["catalog.downloading"] = "Downloading {0} ({1}/{2})...",
-        ["catalog.verified"] = "SHA-256 verified for {0}.",
+        ["catalog.preview"] = "{0} would be downloaded and its SHA-256 checked.",
+        ["catalog.no_space"] = "{0} does not fit: {1} MB are needed and {2} MB are free.",
+        ["catalog.download_failed"] = "{0} could not be downloaded: {1}",
         ["catalog.completed"] = "{0} official ISO(s) downloaded and inserted into {1} boot menu order.",
         ["catalog.pick_ids"] = "Enter comma-separated numbers in desired boot order (e.g. 1,3,2) or 0 to go back",
         ["catalog.pick_pos"] = "Insertion position in Ventoy menu: 1=Top (#1), 2=Bottom [2]",
@@ -616,10 +658,10 @@ COMMAND-LINE ARGUMENTS:
       Options:
         --partition <mbr|gpt>           Partition style (default: mbr)
         --fs <exfat|ntfs|fat32|udf|...> Filesystem format (default: exfat)
-        --cluster <default|2kb..32mb>   Cluster size (default: default)
+        --cluster <default|2kb..32mb>   Cluster size; only on Linux with exFAT, NTFS or FAT32
         --reserve <1gb|512mb>           Preserve space at the end of the disk
-        --align4k <true|false>          Align partition with 4KB (default: true)
-        --label <name>                  Volume label (default: Ventoy)
+        --label <name>                  Volume label; only on Linux (default: Ventoy)
+        --hardware-id <id>              Write only if the drive has this identifier (shown by list --json)
         --yes                           Skip interactive confirmation prompts
         --dry-run                       Simulate operation without writing to disk
         --json-progress                 Emit JSON progress lines (for external UI / WinForms)

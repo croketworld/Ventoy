@@ -34,6 +34,9 @@ public sealed record ParsedCommand
     public string? ErrorMessage { get; init; }
     public string? LanguageOverride { get; init; }
     public string? DriveTarget { get; init; }
+
+    /// <summary>Gets the identifier of the chosen drive. If the drive has another one, nothing is written.</summary>
+    public string? HardwareId { get; init; }
     public bool UpdateAll { get; init; }
     public bool InstalledOnly { get; init; }
     public PartitionStyle PartitionStyle { get; init; } = PartitionStyle.Mbr;
@@ -97,6 +100,7 @@ public static class CommandLineParser
 
         string? lang = null;
         string? drive = null;
+        string? hardwareId = null;
         bool updateAll = false;
         bool installedOnly = false;
         var partition = PartitionStyle.Mbr;
@@ -312,6 +316,10 @@ public static class CommandLineParser
                 case "--DRIVE":
                 case "-D":
                     drive = NextValue();
+                    break;
+
+                case "--HARDWARE-ID":
+                    hardwareId = NextValue();
                     break;
 
                 case "--ALL":
@@ -533,6 +541,11 @@ public static class CommandLineParser
                         "CROKET" or "CROKETWORLD" => IsoCategory.CroketWorld,
                         _ => null
                     };
+                    if (catalogCategory is null)
+                    {
+                        return Error($"Invalid --category value '{cat}'. Use: windows, linux, server, rescue, croket.", lang);
+                    }
+
                     break;
                 }
 
@@ -540,7 +553,9 @@ public static class CommandLineParser
                 case "--POS":
                 {
                     var pos = NextValue()?.ToUpperInvariant();
-                    catalogPos = pos is "TOP" or "FIRST" or "1" ? IsoInsertPosition.Top : IsoInsertPosition.Bottom;
+                    if (pos is "TOP" or "FIRST" or "1") catalogPos = IsoInsertPosition.Top;
+                    else if (pos is "BOTTOM" or "LAST" or "2") catalogPos = IsoInsertPosition.Bottom;
+                    else return Error($"Invalid --position value '{pos}'. Use 'top' or 'bottom'.", lang);
                     break;
                 }
 
@@ -585,6 +600,7 @@ public static class CommandLineParser
             Kind = kind,
             LanguageOverride = lang,
             DriveTarget = drive,
+            HardwareId = hardwareId,
             UpdateAll = updateAll,
             InstalledOnly = installedOnly,
             PartitionStyle = partition,

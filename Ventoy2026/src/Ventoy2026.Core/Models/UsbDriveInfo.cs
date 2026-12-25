@@ -18,6 +18,11 @@ public sealed record UsbDriveInfo
     public int? PhysicalDriveNumber { get; init; }
 
     /// <summary>
+    /// Identifier of the hardware, to know later whether it is still the same drive. Null if the system does not give it.
+    /// </summary>
+    public string? HardwareId { get; init; }
+
+    /// <summary>
     /// Primary drive letter on Windows (e.g., "E:") or block path on Linux (e.g., "/dev/sdb").
     /// </summary>
     public required string DriveLetterOrMount { get; init; }
@@ -63,6 +68,18 @@ public sealed record UsbDriveInfo
     /// </summary>
     [JsonIgnore]
     public string FormattedSize => FormatSize(SizeBytes);
+
+    /// <summary>Says whether two readings are of the same drive, and not of another one that took its place.</summary>
+    /// <param name="other">The other reading.</param>
+    /// <returns>Whether it is the same drive.</returns>
+    public bool IsSameDevice(UsbDriveInfo other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return DevicePath == other.DevicePath
+            && HardwareId == other.HardwareId
+            && Name == other.Name
+            && SizeBytes == other.SizeBytes;
+    }
 
     public string GetDisplayLabel(string installedSuffix)
     {

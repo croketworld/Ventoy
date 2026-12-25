@@ -11,9 +11,44 @@ namespace Ventoy2026.Cli.Cli;
 /// </summary>
 public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRenderer ui)
 {
+    private const int DrivesNotRead = 3;
+
+    /// <summary>Gets the version of the program.</summary>
+    public static string ProgramVersion => typeof(CommandExecutor).Assembly.GetName().Version!.ToString();
+
+    /// <summary>Runs a command.</summary>
+    /// <param name="cmd">Command.</param>
+    /// <param name="ct">Cancellation. It has no effect while a drive is being written.</param>
+    /// <returns>The exit code.</returns>
     public async Task<int> ExecuteAsync(ParsedCommand cmd, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(cmd);
+        try
+        {
+            return await ExecuteCommandAsync(cmd, ct);
+        }
+        catch (DriveDetectionException exception)
+        {
+            return Fail(cmd, orchestrator.Localization.T("drive.detection_failed", exception.Message), DrivesNotRead);
+        }
+    }
+
+    private static int Fail(ParsedCommand cmd, string message, int exitCode)
+    {
+        if (cmd.JsonOutput)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(OperationResult.Fail(message, exitCode)));
+        }
+        else
+        {
+            ConsoleRenderer.WriteError(message);
+        }
+
+        return exitCode;
+    }
+
+    private async Task<int> ExecuteCommandAsync(ParsedCommand cmd, CancellationToken ct)
+    {
         var loc = orchestrator.Localization;
 
         switch (cmd.Kind)
@@ -23,7 +58,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
                 return 1;
 
             case CliCommandKind.Version:
-                Console.WriteLine($"{loc.T("app.title")} — v8.0.0 ({loc.T("app.url")})");
+                Console.WriteLine($"{loc.T("app.title")} — v{ProgramVersion} ({loc.T("app.url")})");
                 return 0;
 
             case CliCommandKind.Help:
@@ -123,16 +158,19 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         var loc = orchestrator.Localization;
         if (string.IsNullOrWhiteSpace(cmd.DriveTarget))
         {
-            ConsoleRenderer.WriteError(loc.T("cli.error.missing_drive"));
-            return 1;
+            return Fail(cmd, loc.T("cli.error.missing_drive"), 1);
         }
 
         var drives = await orchestrator.GetAllDrivesAsync(ct);
         var drive = FindDrive(drives, cmd.DriveTarget);
         if (drive is null)
         {
-            ConsoleRenderer.WriteError(loc.T("cli.error.drive_not_found", cmd.DriveTarget));
-            return 2;
+            return Fail(cmd, loc.T("cli.error.drive_not_found", cmd.DriveTarget), 2);
+        }
+
+        if (cmd.HardwareId is not null && cmd.HardwareId != drive.HardwareId)
+        {
+            return Fail(cmd, loc.T("drive.changed", cmd.DriveTarget), 2);
         }
 
         var options = new InstallOptions
@@ -214,13 +252,13 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
                 }
 
                 var res = await orchestrator.UpdateAsync(d, cmd.DryRun, CreateProgressHandler(cmd.JsonOutput), ct);
+                allOk &= res.Success;
                 if (cmd.JsonOutput)
                 {
                     Console.WriteLine(JsonSerializer.Serialize(res));
                 }
                 else if (!res.Success)
                 {
-                    allOk = false;
                     ConsoleRenderer.WriteError(loc.T("update.failed", d.DriveLetterOrMount, res.Message));
                 }
             }
@@ -235,15 +273,13 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
 
         if (string.IsNullOrWhiteSpace(cmd.DriveTarget))
         {
-            ConsoleRenderer.WriteError(loc.T("cli.error.missing_drive"));
-            return 1;
+            return Fail(cmd, loc.T("cli.error.missing_drive"), 1);
         }
 
         var target = FindDrive(installed, cmd.DriveTarget);
         if (target is null)
         {
-            ConsoleRenderer.WriteError(loc.T("cli.error.drive_not_found", cmd.DriveTarget));
-            return 2;
+            return Fail(cmd, loc.T("cli.error.drive_not_found", cmd.DriveTarget), 2);
         }
 
         if (!cmd.JsonOutput)
@@ -735,22 +771,20 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         var loc = orchestrator.Localization;
         if (string.IsNullOrWhiteSpace(cmd.DriveTarget))
         {
-            ConsoleRenderer.WriteError(loc.T("cli.error.missing_drive"));
-            return (null, 1);
+            return (null, Fail(cmd, loc.T("cli.error.missing_drive"), 1));
         }
 
         var installed = await orchestrator.GetInstalledDrivesAsync(ct);
         var drive = FindDrive(installed, cmd.DriveTarget);
         if (drive is null)
         {
-            ConsoleRenderer.WriteError(loc.T("cli.error.drive_not_found", cmd.DriveTarget));
-            return (null, 2);
+            return (null, Fail(cmd, loc.T("cli.error.drive_not_found", cmd.DriveTarget), 2));
         }
 
         return (drive, 0);
     }
 
-    private static Progress<OperationProgress> CreateProgressHandler(bool jsonMode) =>
+    private static ImmediateProgress<OperationProgress> CreateProgressHandler(bool jsonMode) =>
         new(p =>
         {
             if (jsonMode)

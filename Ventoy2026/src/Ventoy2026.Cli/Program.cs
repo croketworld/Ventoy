@@ -29,13 +29,32 @@ if (!string.IsNullOrWhiteSpace(parsed.LanguageOverride))
 }
 
 var orchestrator = new VentoyOrchestrator(localization);
+
+// Closing in the middle of a write would leave the drive broken and the installer working on its own.
+Console.CancelKeyPress += (_, eventArgs) =>
+{
+    if (orchestrator.Backend.IsWriting)
+    {
+        eventArgs.Cancel = true;
+        ConsoleRenderer.WriteError(localization.T("install.no_interrupt"));
+    }
+};
+
 var renderer = new ConsoleRenderer(localization);
 
 if (parsed.Kind == CliCommandKind.Interactive)
 {
     var menu = new InteractiveMenu(orchestrator, renderer, dryRun: parsed.DryRun);
-    await menu.RunAsync();
-    return 0;
+    try
+    {
+        await menu.RunAsync();
+        return 0;
+    }
+    catch (EndOfStreamException)
+    {
+        // There is nobody to answer the menu.
+        return 1;
+    }
 }
 
 var executor = new CommandExecutor(orchestrator, renderer);

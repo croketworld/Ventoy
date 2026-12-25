@@ -1,132 +1,91 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using System.Text.Json;
 using Ventoy2026.Core.Models;
+using Ventoy2026.Core.Services.Installation;
 
 namespace Ventoy2026.Core.Services;
 
-/// <summary>
-/// Detects removable USB drives on Windows using PowerShell CIM/Storage queries
-/// (no external COM/WMI packages required for net11.0 cross-compilation).
-/// </summary>
-public sealed class WindowsDriveDetector : IDriveDetector
+/// <summary>Reads the USB drives with the storage commands of Windows. The disk of the system is never offered.</summary>
+/// <param name="runner">Runs the programs.</param>
+public sealed class WindowsDriveDetector(IProcessRunner runner) : IDriveDetector
 {
-    public IReadOnlyList<FileSystemType> GetAvailableFileSystems() =>
-    [
-        FileSystemType.ExFat,
-        FileSystemType.Ntfs,
-        FileSystemType.Fat32,
-        FileSystemType.Udf
-    ];
+    // Ventoy leaves the first partition at 1 MiB and, right after it, the second one with exactly 32 MiB.
+    private const string Script = """
+        $ErrorActionPreference = 'Stop'
+        [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+        $disks = Get-Disk | Where-Object { $_.BusType -eq 'USB' -and $_.Size -gt 0 -and -not $_.IsBoot -and -not $_.IsSystem }
+        $result = foreach ($d in $disks) {
+            $parts = @(Get-Partition -DiskNumber $d.Number -ErrorAction SilentlyContinue | Sort-Object Offset)
+            $vols = @($parts | Get-Volume -ErrorAction SilentlyContinue)
+            $data = $vols | Where-Object { $_.DriveLetter -and $_.FileSystemLabel -ne 'VTOYEFI' } | Select-Object -First 1
+            $isVentoy = $parts.Count -ge 2 -and $parts[0].Offset -eq 1048576 -and $parts[1].Size -eq 33554432 -and $parts[1].Offset -eq ($parts[0].Offset + $parts[0].Size)
+            [PSCustomObject]@{
+                Number = [int]$d.Number
+                HardwareId = "$($d.UniqueId)|$($d.SerialNumber)"
+                FriendlyName = [string]$d.FriendlyName
+                Size = [long]$d.Size
+                PartitionStyle = [string]$d.PartitionStyle
+                DriveLetter = if ($data) { "$($data.DriveLetter):" } else { "" }
+                VolumeLabel = if ($data) { [string]$data.FileSystemLabel } else { "" }
+                IsVentoy = [bool]$isVentoy
+            }
+        }
+        ConvertTo-Json -Compress -InputObject @($result)
+        """;
 
+    /// <inheritdoc />
+    public IReadOnlyList<FileSystemType> GetAvailableFileSystems() =>
+        [FileSystemType.ExFat, FileSystemType.Ntfs, FileSystemType.Fat32, FileSystemType.Udf];
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<UsbDriveInfo>> GetConnectedUsbDrivesAsync(CancellationToken cancellationToken = default)
     {
-        const string psScript = """
-            $disks = Get-Disk | Where-Object { $_.BusType -eq 'USB' -and $_.Size -gt 0 }
-            $result = foreach ($d in $disks) {
-                $parts = Get-Partition -DiskNumber $d.Number -ErrorAction SilentlyContinue
-                $vols = $parts | Get-Volume -ErrorAction SilentlyContinue
-                $dataVol = $vols | Where-Object { $_.DriveLetter -and $_.FileSystemLabel -ne 'VTOYEFI' } | Select-Object -First 1
-                $efiVol = $vols | Where-Object { $_.FileSystemLabel -eq 'VTOYEFI' } | Select-Object -First 1
-                $efiPart = $parts | Where-Object { $_.Size -eq 33554432 } | Select-Object -First 1
-                $isVentoy = ($null -ne $efiVol) -or ($null -ne $efiPart)
-                [PSCustomObject]@{
-                    Number = [int]$d.Number
-                    FriendlyName = [string]$d.FriendlyName
-                    Size = [long]$d.Size
-                    PartitionStyle = [string]$d.PartitionStyle
-                    DriveLetter = if ($dataVol -and $dataVol.DriveLetter) { "$($dataVol.DriveLetter):" } else { "Disk $($d.Number)" }
-                    VolumeLabel = if ($dataVol) { [string]$dataVol.FileSystemLabel } else { "" }
-                    IsVentoy = [bool]$isVentoy
-                }
-            }
-            @($result) | ConvertTo-Json -Compress
-            """;
-
-        var psi = new ProcessStartInfo
+        cancellationToken.ThrowIfCancellationRequested();
+        var program = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        var outcome = await runner.RunAsync(new ProcessRequest(program, ["-NoProfile", "-NonInteractive", "-Command", Script])).ConfigureAwait(false);
+        if (outcome.ExitCode != 0)
         {
-            FileName = "powershell",
-            ArgumentList = { "-NoProfile", "-NonInteractive", "-Command", psScript },
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
+            throw new DriveDetectionException(outcome.Error.Trim());
+        }
 
-        Process? process = null;
-        try { process = Process.Start(psi); }
-        catch (Win32Exception) { return []; }
-        catch (InvalidOperationException) { return []; }
-
-        if (process is null) return [];
-        using (process)
+        try
         {
-            var stdout = await process.StandardOutput.ReadToEndAsync(cancellationToken);
-            await process.WaitForExitAsync(cancellationToken);
-
-            if (process.ExitCode != 0 || string.IsNullOrWhiteSpace(stdout))
-            {
-                return [];
-            }
-
-            var trimmed = stdout.Trim();
-            if (trimmed == "null" || trimmed == "[]") return [];
-
-            JsonDocument? doc = null;
-            try { doc = JsonDocument.Parse(trimmed); }
-            catch (JsonException) { return []; }
-
-            using (doc)
-            {
-                return ParseWindowsDiskElements(doc.RootElement);
-            }
+            using var document = JsonDocument.Parse(outcome.Output);
+            return [.. document.RootElement.EnumerateArray().Where(disk => disk.ValueKind == JsonValueKind.Object).Select(ReadDisk)];
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException or KeyNotFoundException)
+        {
+            throw new DriveDetectionException(exception.Message, exception);
         }
     }
 
-    private static List<UsbDriveInfo> ParseWindowsDiskElements(JsonElement root)
+    private static UsbDriveInfo ReadDisk(JsonElement disk)
     {
-        var list = new List<UsbDriveInfo>();
-        var elements = root.ValueKind == JsonValueKind.Array
-            ? root.EnumerateArray().ToList()
-            : [root];
-
-        foreach (var el in elements)
+        var number = disk.GetProperty("Number").GetInt32();
+        var letter = ReadText(disk, "DriveLetter");
+        var isVentoy = disk.GetProperty("IsVentoy").GetBoolean();
+        return new UsbDriveInfo
         {
-            if (el.ValueKind != JsonValueKind.Object) continue;
-
-            var num = el.GetProperty("Number").GetInt32();
-            var name = el.TryGetProperty("FriendlyName", out var fn) ? fn.GetString() ?? $"USB Disk {num}" : $"USB Disk {num}";
-            var size = el.TryGetProperty("Size", out var sz) ? sz.GetInt64() : 0;
-            var letter = el.TryGetProperty("DriveLetter", out var dl) ? dl.GetString() ?? $"Disk {num}" : $"Disk {num}";
-            var label = el.TryGetProperty("VolumeLabel", out var vl) ? vl.GetString() : null;
-            var isVentoy = el.TryGetProperty("IsVentoy", out var iv) && iv.GetBoolean();
-            var styleRaw = el.TryGetProperty("PartitionStyle", out var ps) ? ps.GetString() : null;
-
-            PartitionStyle? style = styleRaw?.Equals("GPT", StringComparison.OrdinalIgnoreCase) == true
-                ? PartitionStyle.Gpt
-                : styleRaw?.Equals("MBR", StringComparison.OrdinalIgnoreCase) == true
-                    ? PartitionStyle.Mbr
-                    : null;
-
-            var mountPoint = letter.Length == 2 && letter[1] == ':'
-                ? $"{letter}\\"
-                : null;
-
-            list.Add(new UsbDriveInfo
+            DevicePath = $@"\\.\PhysicalDrive{number}",
+            PhysicalDriveNumber = number,
+            HardwareId = ReadText(disk, "HardwareId"),
+            DriveLetterOrMount = letter ?? $"Disk {number}",
+            Name = ReadText(disk, "FriendlyName") ?? $"USB Disk {number}",
+            VolumeLabel = ReadText(disk, "VolumeLabel"),
+            DataPartitionMountPoint = letter is null ? null : $"{letter}\\",
+            SizeBytes = disk.GetProperty("Size").GetInt64(),
+            IsVentoyInstalled = isVentoy,
+            ExistingPartitionStyle = ReadText(disk, "PartitionStyle")?.ToUpperInvariant() switch
             {
-                DevicePath = $@"\\.\PhysicalDrive{num}",
-                PhysicalDriveNumber = num,
-                DriveLetterOrMount = letter,
-                Name = name.Trim(),
-                VolumeLabel = string.IsNullOrWhiteSpace(label) ? null : label.Trim(),
-                DataPartitionMountPoint = mountPoint,
-                SizeBytes = size,
-                IsVentoyInstalled = isVentoy,
-                InstalledVentoyVersion = isVentoy ? "Ventoy" : null,
-                ExistingPartitionStyle = style
-            });
-        }
+                "GPT" => PartitionStyle.Gpt,
+                "MBR" => PartitionStyle.Mbr,
+                _ => null
+            }
+        };
+    }
 
-        return list;
+    private static string? ReadText(JsonElement disk, string name)
+    {
+        var text = disk.GetProperty(name).GetString()?.Trim();
+        return string.IsNullOrEmpty(text) ? null : text;
     }
 }

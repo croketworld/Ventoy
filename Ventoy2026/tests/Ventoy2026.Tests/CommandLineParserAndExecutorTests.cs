@@ -225,6 +225,15 @@ public sealed class CommandLineParserAndExecutorTests
             "install", "--drive", "Z:", "--yes", "--json"
         ]));
         Assert.Equal(2, missingCode);
+
+        // 5. A drive that is no longer the chosen one is not written
+        Assert.Equal(2, await executor.ExecuteAsync(CommandLineParser.Parse(["install", "--drive", "G:", "--hardware-id", "other", "--yes", "--json"])));
+        Assert.Single(fakeBackend.Installs);
+
+        // 6. Update --all fails if one of them fails, also with JSON, and goes on with the rest
+        fakeBackend.FailingDrive = "E:";
+        Assert.Equal(1, await executor.ExecuteAsync(CommandLineParser.Parse(["update", "--all", "--json"])));
+        Assert.Equal(4, fakeBackend.Updates.Count);
     }
 
     private sealed class FakeDriveDetector(IReadOnlyList<UsbDriveInfo> drives) : IDriveDetector
@@ -240,8 +249,9 @@ public sealed class CommandLineParserAndExecutorTests
     {
         public List<InstallOptions> Installs { get; } = [];
         public List<UsbDriveInfo> Updates { get; } = [];
+        public string? FailingDrive { get; set; }
 
-        public string ResolveVentoyInstallDirectory() => "/fake/INSTALL";
+        public bool IsWriting => false;
 
         public Task<OperationResult> InstallAsync(
             InstallOptions options,
@@ -261,6 +271,11 @@ public sealed class CommandLineParserAndExecutorTests
         {
             Updates.Add(drive);
             progress?.Report(new OperationProgress(100, "Completed", isCompleted: true));
+            if (drive.DriveLetterOrMount == FailingDrive)
+            {
+                return Task.FromResult(OperationResult.Fail("broken"));
+            }
+
             return Task.FromResult(OperationResult.Ok($"Updated {drive.DriveLetterOrMount}"));
         }
     }

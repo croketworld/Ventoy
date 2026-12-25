@@ -31,41 +31,58 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             ui.RenderOption(9, loc.T("menu.main.exit"));
 
             var input = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
-            switch (input)
+            if (input == "9")
             {
-                case "1":
-                    await RunInstallWizardAsync(ct);
-                    break;
-                case "2":
-                    await RunUpdateMenuAsync(ct);
-                    break;
-                case "3":
-                    await RunImagesAndBootMenuAsync(ct);
-                    break;
-                case "4":
-                    await RunUnattendedMenuAsync(ct);
-                    break;
-                case "5":
-                    await RunCatalogDownloadMenuAsync(ct);
-                    break;
-                case "6":
-                    await RunRepairAndSupportMenuAsync(ct);
-                    break;
-                case "7":
-                    RunLanguageMenu();
-                    break;
-                case "8":
-                    RunHelpScreen();
-                    break;
-                case "9":
-                    Console.WriteLine();
-                    ConsoleRenderer.WriteInfo(loc.T("menu.bye"));
-                    return;
-                default:
-                    ConsoleRenderer.WriteError(loc.T("menu.invalid"));
-                    await Task.Delay(900, ct);
-                    break;
+                Console.WriteLine();
+                ConsoleRenderer.WriteInfo(loc.T("menu.bye"));
+                return;
             }
+
+            try
+            {
+                await RunOptionAsync(input, ct);
+            }
+            catch (DriveDetectionException exception)
+            {
+                ConsoleRenderer.WriteError(loc.T("drive.detection_failed", exception.Message));
+                ui.WaitForEnter();
+            }
+        }
+    }
+
+    private async Task RunOptionAsync(string input, CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+        switch (input)
+        {
+            case "1":
+                await RunInstallWizardAsync(ct);
+                break;
+            case "2":
+                await RunUpdateMenuAsync(ct);
+                break;
+            case "3":
+                await RunImagesAndBootMenuAsync(ct);
+                break;
+            case "4":
+                await RunUnattendedMenuAsync(ct);
+                break;
+            case "5":
+                await RunCatalogDownloadMenuAsync(ct);
+                break;
+            case "6":
+                await RunRepairAndSupportMenuAsync(ct);
+                break;
+            case "7":
+                RunLanguageMenu();
+                break;
+            case "8":
+                RunHelpScreen();
+                break;
+            default:
+                ConsoleRenderer.WriteError(loc.T("menu.invalid"));
+                await Task.Delay(900, ct);
+                break;
         }
     }
 
@@ -228,7 +245,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         ConsoleRenderer.WriteInfo(loc.T("update.running", drive.DriveLetterOrMount));
         Console.WriteLine();
 
-        var progress = new Progress<OperationProgress>(ConsoleRenderer.RenderProgressBar);
+        var progress = new ImmediateProgress<OperationProgress>(ConsoleRenderer.RenderProgressBar);
         var result = await orchestrator.UpdateAsync(drive, dryRun, progress, ct);
 
         Console.WriteLine();
@@ -249,7 +266,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             var d = drives[i];
             Console.WriteLine();
             ConsoleRenderer.WriteInfo(loc.T("update.running_all", drives.Count, i + 1, drives.Count, d.DriveLetterOrMount));
-            var progress = new Progress<OperationProgress>(ConsoleRenderer.RenderProgressBar);
+            var progress = new ImmediateProgress<OperationProgress>(ConsoleRenderer.RenderProgressBar);
             var res = await orchestrator.UpdateAsync(d, dryRun, progress, ct);
             if (!res.Success)
             {
@@ -275,7 +292,6 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         var fileSystem = FileSystemType.ExFat;
         var clusterSize = ClusterSizeOption.Default;
         long reservedSpaceMb = 0;
-        bool align4Kb = true;
 
         int step = 1;
         while (step >= 1 && step <= 7)
@@ -311,7 +327,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
 
                 case 4:
                 {
-                    var picked = Step4SelectClusterSize(clusterSize);
+                    var picked = Step4SelectClusterSize(fileSystem);
                     if (picked is null) { step = 3; break; }
                     clusterSize = picked;
                     step = 5;
@@ -329,10 +345,8 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
 
                 case 6:
                 {
-                    var picked = Step6SelectAlign4Kb(align4Kb);
-                    if (picked is null) { step = 5; break; }
-                    align4Kb = picked.Value;
-                    step = 7;
+                    var picked = ConfirmFixedOption("install.step6.header", "install.unsupported.align");
+                    step = picked ? 7 : 5;
                     break;
                 }
 
@@ -345,7 +359,6 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
                         FileSystem = fileSystem,
                         ClusterSize = clusterSize,
                         ReservedSpaceMb = reservedSpaceMb,
-                        AlignPartition4Kb = align4Kb,
                         DryRun = dryRun
                     };
 
@@ -459,10 +472,14 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         }
     }
 
-    private ClusterSizeOption? Step4SelectClusterSize(ClusterSizeOption current)
+    private ClusterSizeOption? Step4SelectClusterSize(FileSystemType fileSystem)
     {
         var loc = orchestrator.Localization;
-        var all = ClusterSizeOption.All;
+        var all = VentoyOrchestrator.GetClusterSizes(fileSystem);
+        if (all.Count == 1)
+        {
+            return ConfirmFixedOption("install.step4.header", "install.cluster.only_default") ? ClusterSizeOption.Default : null;
+        }
 
         while (true)
         {
@@ -526,13 +543,16 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         }
     }
 
-    private bool? Step6SelectAlign4Kb(bool current)
+    /// <summary>Explains a step where there is nothing to choose.</summary>
+    /// <param name="header">Key of the header.</param>
+    /// <param name="explanation">Key of the explanation.</param>
+    /// <returns>Whether the user wants to go on instead of going back.</returns>
+    private bool ConfirmFixedOption(string header, string explanation)
     {
         var loc = orchestrator.Localization;
-        ui.RenderSectionHeader(loc.T("install.step6.header"));
-        ui.RenderBackOption(0);
-
-        return ui.ReadYesNoOrBack(loc.T("install.align4k.prompt"), defaultYes: true, allowBack: true);
+        ui.RenderSectionHeader(loc.T(header));
+        ConsoleRenderer.WriteInfo(loc.T(explanation));
+        return ConsoleRenderer.ReadPrompt(loc.T("install.press_enter")) != "0";
     }
 
     private enum Step7Result { Back, Completed, Cancelled }
@@ -598,7 +618,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             ConsoleRenderer.WriteInfo(loc.T("install.running", options.TargetDrive.DriveLetterOrMount));
             Console.WriteLine();
 
-            var progress = new Progress<OperationProgress>(ConsoleRenderer.RenderProgressBar);
+            var progress = new ImmediateProgress<OperationProgress>(ConsoleRenderer.RenderProgressBar);
             var result = await orchestrator.InstallAsync(options, progress, ct);
 
             Console.WriteLine();
@@ -758,7 +778,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         ConsoleRenderer.WriteInfo(loc.T("images.add.running", drive.DriveLetterOrMount));
         Console.WriteLine();
 
-        var progress = new Progress<OperationProgress>(ConsoleRenderer.RenderProgressBar);
+        var progress = new ImmediateProgress<OperationProgress>(ConsoleRenderer.RenderProgressBar);
         var result = await orchestrator.AddImageAsync(
             drive,
             filePath,
@@ -1314,7 +1334,10 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
     // PHASE 5A: Official OS ISO Catalog Downloader
     // =========================================================================
 
-    private async Task RunCatalogDownloadMenuAsync(CancellationToken ct)
+    /// <summary>Asks for one of the drives with Ventoy, also when there is only one.</summary>
+    /// <param name="ct">Cancellation.</param>
+    /// <returns>The drive, or null to go back.</returns>
+    private async Task<UsbDriveInfo?> ChooseInstalledDriveAsync(CancellationToken ct)
     {
         var loc = orchestrator.Localization;
         var drives = await orchestrator.GetInstalledDrivesAsync(ct);
@@ -1322,10 +1345,42 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         {
             ConsoleRenderer.WriteWarning(loc.T("drive.none_installed"));
             ui.WaitForEnter();
+            return null;
+        }
+
+        while (true)
+        {
+            ui.RenderSectionHeader(loc.T("images.select_drive.header"));
+            for (var i = 0; i < drives.Count; i++)
+            {
+                ui.RenderOption(i + 1, drives[i].GetDisplayLabel(loc.T("drive.installed_tag")));
+            }
+
+            ui.RenderBackOption(0);
+            var raw = ConsoleRenderer.ReadPrompt(loc.T("menu.prompt"));
+            if (raw == "0")
+            {
+                return null;
+            }
+
+            if (int.TryParse(raw, out var number) && number >= 1 && number <= drives.Count)
+            {
+                return drives[number - 1];
+            }
+
+            ConsoleRenderer.WriteError(loc.T("menu.invalid"));
+        }
+    }
+
+    private async Task RunCatalogDownloadMenuAsync(CancellationToken ct)
+    {
+        var loc = orchestrator.Localization;
+        if (await ChooseInstalledDriveAsync(ct) is not { } drive)
+        {
             return;
         }
 
-        ui.RenderSectionHeader(loc.T("catalog.header", drives[0].DriveLetterOrMount));
+        ui.RenderSectionHeader(loc.T("catalog.header", drive.DriveLetterOrMount));
         var catalog = orchestrator.IsoCatalog.GetCatalog();
         for (int i = 0; i < catalog.Count; i++)
         {
@@ -1350,8 +1405,8 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         var pos = posInput == "1" ? IsoInsertPosition.Top : IsoInsertPosition.Bottom;
 
         var res = await orchestrator.IsoCatalog.DownloadAndInstallAsync(
-            new CatalogDownloadRequest(drives[0], selectedIds, "ISO", pos, VerifySha256: true, DryRun: dryRun),
-            new Progress<OperationProgress>(ConsoleRenderer.RenderProgressBar),
+            new CatalogDownloadRequest(drive, selectedIds, "ISO", pos, VerifySha256: true, DryRun: dryRun),
+            new ImmediateProgress<OperationProgress>(ConsoleRenderer.RenderProgressBar),
             ct);
 
         Console.WriteLine();
@@ -1367,15 +1422,11 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
     private async Task RunRepairAndSupportMenuAsync(CancellationToken ct)
     {
         var loc = orchestrator.Localization;
-        var drives = await orchestrator.GetInstalledDrivesAsync(ct);
-        if (drives.Count == 0)
+        if (await ChooseInstalledDriveAsync(ct) is not { } drive)
         {
-            ConsoleRenderer.WriteWarning(loc.T("drive.none_installed"));
-            ui.WaitForEnter();
             return;
         }
 
-        var drive = drives[0];
         while (true)
         {
             ui.RenderSectionHeader(loc.T("repair.header", drive.DriveLetterOrMount));
@@ -1388,8 +1439,8 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
 
             OperationResult? res = raw switch
             {
-                "1" => await orchestrator.IsoCatalog.InstallBundledItRepairIsoAsync(drive, dryRun, new Progress<OperationProgress>(ConsoleRenderer.RenderProgressBar), ct),
-                "2" => await orchestrator.IsoCatalog.InstallBundledSupportIsoAsync(drive, dryRun, new Progress<OperationProgress>(ConsoleRenderer.RenderProgressBar), ct),
+                "1" => await orchestrator.IsoCatalog.InstallBundledItRepairIsoAsync(drive, dryRun, new ImmediateProgress<OperationProgress>(ConsoleRenderer.RenderProgressBar), ct),
+                "2" => await orchestrator.IsoCatalog.InstallBundledSupportIsoAsync(drive, dryRun, new ImmediateProgress<OperationProgress>(ConsoleRenderer.RenderProgressBar), ct),
                 _ => null
             };
 

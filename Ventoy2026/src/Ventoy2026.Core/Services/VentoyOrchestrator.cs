@@ -1,6 +1,6 @@
-using System.Runtime.InteropServices;
 using Ventoy2026.Core.Localization;
 using Ventoy2026.Core.Models;
+using Ventoy2026.Core.Services.Installation;
 
 namespace Ventoy2026.Core.Services;
 
@@ -28,16 +28,23 @@ public sealed class VentoyOrchestrator
     {
         Localization = localization ?? new LocalizationService();
         DriveDetector = driveDetector ?? CreatePlatformDetector();
-        Backend = backend ?? new ExistingVentoyBackend(Localization);
+        var runner = new ProcessRunner();
+        Backend = backend ?? new ExistingVentoyBackend(
+            Localization,
+            DriveDetector,
+            runner,
+            VentoyPackage.Find(Environment.GetEnvironmentVariable("VENTOY_HOME"), AppContext.BaseDirectory),
+            OperatingSystem.IsWindows(),
+            LinuxDriveDetector.IsInstalled);
         ImageManager = imageManager ?? new VentoyImageManager(Localization);
         Unattended = unattended ?? new UnattendedService(Localization);
         IsoCatalog = isoCatalog ?? new IsoCatalogService(Localization, ImageManager);
     }
 
     public static IDriveDetector CreatePlatformDetector() =>
-        RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
-            ? new WindowsDriveDetector()
-            : new LinuxDriveDetector();
+        OperatingSystem.IsWindows()
+            ? new WindowsDriveDetector(new ProcessRunner())
+            : new LinuxDriveDetector(new ProcessRunner(), LinuxDriveDetector.IsInstalled);
 
     public Task<IReadOnlyList<UsbDriveInfo>> GetAllDrivesAsync(CancellationToken ct = default) =>
         DriveDetector.GetConnectedUsbDrivesAsync(ct);
@@ -50,6 +57,12 @@ public sealed class VentoyOrchestrator
 
     public IReadOnlyList<FileSystemType> GetAvailableFileSystems() =>
         DriveDetector.GetAvailableFileSystems();
+
+    /// <summary>Gives the cluster sizes that can be applied in this system.</summary>
+    /// <param name="fileSystem">File system.</param>
+    /// <returns>The sizes.</returns>
+    public static IReadOnlyList<ClusterSizeOption> GetClusterSizes(FileSystemType fileSystem) =>
+        InstallerLimits.GetClusterSizes(fileSystem, OperatingSystem.IsWindows());
 
     public Task<OperationResult> InstallAsync(
         InstallOptions options,

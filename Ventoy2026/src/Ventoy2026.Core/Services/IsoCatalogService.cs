@@ -210,7 +210,7 @@ public sealed class IsoCatalogService : IIsoCatalogService
         _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromHours(2) };
         if (_http.DefaultRequestHeaders.UserAgent.Count == 0)
         {
-            _http.DefaultRequestHeaders.UserAgent.ParseAdd("Ventoy2026-CroketWorld/5.0 (+https://croket.tech)");
+            _http.DefaultRequestHeaders.UserAgent.ParseAdd("Ventoy2026-CroketWorld/0.0.1 (+https://croket.tech)");
         }
     }
 
@@ -273,10 +273,9 @@ public sealed class IsoCatalogService : IIsoCatalogService
 
             if (request.DryRun)
             {
-                await Task.Delay(250, ct);
                 progress?.Report(new OperationProgress(
                     Math.Min(92, basePct + spanPct),
-                    _loc.T("catalog.verified", entry.FileName)));
+                    _loc.T("catalog.preview", entry.FileName)));
             }
             else
             {
@@ -287,7 +286,7 @@ public sealed class IsoCatalogService : IIsoCatalogService
                 Directory.CreateDirectory(targetDir);
                 var destFile = Path.Combine(targetDir, entry.FileName);
 
-                var dlResult = await DownloadFileWithSha256Async(
+                var dlResult = await TryDownloadAsync(
                     entry, destFile, basePct, spanPct, request.VerifySha256, progress, ct);
                 if (!dlResult.Success)
                     return dlResult;
@@ -383,6 +382,26 @@ public sealed class IsoCatalogService : IIsoCatalogService
             ct);
     }
 
+    /// <summary>Downloads a file. Without network, or with the drive full or removed, it says so instead of closing the program.</summary>
+    private async Task<OperationResult> TryDownloadAsync(
+        OfficialIsoEntry entry,
+        string destinationPath,
+        int basePct,
+        int spanPct,
+        bool verifySha256,
+        IProgress<OperationProgress>? progress,
+        CancellationToken ct)
+    {
+        try
+        {
+            return await DownloadFileWithSha256Async(entry, destinationPath, basePct, spanPct, verifySha256, progress, ct);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException or UnauthorizedAccessException)
+        {
+            return OperationResult.Fail(_loc.T("catalog.download_failed", entry.FileName, exception.Message));
+        }
+    }
+
     private async Task<OperationResult> DownloadFileWithSha256Async(
         OfficialIsoEntry entry,
         string destinationPath,
@@ -406,6 +425,12 @@ public sealed class IsoCatalogService : IIsoCatalogService
             return OperationResult.Fail($"HTTP {(int)response.StatusCode} downloading {entry.OfficialDownloadUrl}");
 
         var totalBytes = response.Content.Headers.ContentLength ?? (entry.EstimatedSizeMb * 1024L * 1024L);
+
+        var free = new DriveInfo(Path.GetFullPath(destinationPath)).AvailableFreeSpace;
+        if (totalBytes > free)
+        {
+            return OperationResult.Fail(_loc.T("catalog.no_space", entry.FileName, totalBytes >> 20, free >> 20));
+        }
 
         // Download next to the target and rename at the end, so a failed or tampered download never looks bootable.
         var partialPath = destinationPath + ".part";
@@ -438,6 +463,8 @@ public sealed class IsoCatalogService : IIsoCatalogService
                 {
                     return OperationResult.Fail($"SHA-256 mismatch for {entry.FileName}. Expected {entry.ChecksumSha256}, got {actualHash}.");
                 }
+
+                progress?.Report(new OperationProgress(Math.Min(92, basePct + spanPct), _loc.T("catalog.verified", entry.FileName)));
             }
 
             File.Move(partialPath, destinationPath, overwrite: true);

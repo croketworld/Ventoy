@@ -7,6 +7,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <Version>0.0.1.0</Version>
     <Deterministic>true</Deterministic>
     <Features>strict</Features>
   </PropertyGroup>

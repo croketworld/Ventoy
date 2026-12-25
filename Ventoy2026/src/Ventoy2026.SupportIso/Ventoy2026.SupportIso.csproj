@@ -7,7 +7,6 @@
     <Nullable>enable</Nullable>
     <AssemblyName>ventoy2026-support</AssemblyName>
     <RootNamespace>Ventoy2026.SupportIso</RootNamespace>
-    <Version>8.0.0</Version>
     <Company>CroketWorld</Company>
     <Product>Ventoy 2026 Support Boot Agent</Product>
     <RuntimeIdentifier>linux-x64</RuntimeIdentifier>

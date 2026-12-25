@@ -16,7 +16,6 @@
     <RootNamespace>Ventoy2026.WinForms</RootNamespace>
     <Product>Ventoy 2026 by CroketWorld</Product>
     <Company>CroketWorld</Company>
-    <Version>8.0.0</Version>
     <Authors>CroketWorld</Authors>
     <Description>Ventoy 2026 WinForms desktop UI driving ventoy2026.exe via CLI arguments (.NET 11, strict standards, Designer + SOLID partials).</Description>
     <ApplicationIcon>..\Ventoy2026.Cli\Assets\Logo.ico</ApplicationIcon>

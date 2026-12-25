@@ -9,8 +9,11 @@
     <AssemblyName>Ventoy2026.Core</AssemblyName>
     <Product>Ventoy 2026 by CroketWorld</Product>
     <Company>CroketWorld</Company>
-    <Version>1.0.0</Version>
     <Description>Cross-platform core engine for Ventoy 2026 (Windows and Linux).</Description>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\translations\*" LinkBase="translations" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 
 </Project>

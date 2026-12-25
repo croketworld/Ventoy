@@ -155,8 +155,8 @@ Para compilar el propio Ventoy, sigue las [instrucciones originales](DOC/BuildVe
 | ISO de soporte y de reparación | Hay guiones para construirlas. Sin probar ni publicar |
 
 - El paquete oficial de Ventoy no incluye los cambios del menú de arranque de este fork.
-- Los paquetes de francés, portugués y alemán solo se cargan si ejecutas la consola desde la carpeta `Ventoy2026`.
-- La consola dice ser la versión 8.0.0, pero es un número provisional: no hay ninguna versión publicada.
+- En Windows, el instalador de Ventoy no deja elegir la etiqueta ni el tamaño de clúster. En Linux, el clúster se elige con exFAT, NTFS y FAT32.
+- La versión 0.0.1.0 es la de desarrollo: no hay ninguna publicada.
 
 <a id="es-licencia"></a>
 
@@ -315,8 +315,8 @@ To build Ventoy itself, follow the [original instructions](DOC/BuildVentoyFromSo
 | Support and repair ISOs | There are scripts to build them. Not tested or published |
 
 - The official Ventoy package does not include this fork's boot menu changes.
-- The French, Portuguese and German packs only load if you run the console from the `Ventoy2026` folder.
-- The console says it is version 8.0.0, but that number is provisional: no version has been published.
+- On Windows, the Ventoy installer does not let you choose the label or the cluster size. On Linux, you can choose the cluster size with exFAT, NTFS and FAT32.
+- Version 0.0.1.0 is the development one: none has been published.
 
 <a id="en-licence"></a>
 

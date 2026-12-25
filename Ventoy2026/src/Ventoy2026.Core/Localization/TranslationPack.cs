@@ -31,19 +31,20 @@ public static class TranslationLoader
     private const string CrkwHeader = "# CRKWTRANSLATION v1";
     private static readonly JsonSerializerOptions IndentedJsonOptions = new() { WriteIndented = true };
 
-    public static string GetDefaultTranslationsDirectory()
-    {
-        var candidates = new[]
-        {
-            Path.Combine(Directory.GetCurrentDirectory(), "translations"),
-            Path.Combine(AppContext.BaseDirectory, "translations")
-        };
-        return candidates.FirstOrDefault(Directory.Exists) ?? candidates[0];
-    }
+    /// <summary>Gives the folder of the user for the language packs that are imported.</summary>
+    /// <returns>The folder.</returns>
+    public static string GetDefaultTranslationsDirectory() =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ventoy2026", "translations");
 
     public static IReadOnlyList<TranslationPack> DiscoverPacks(string? directory = null)
     {
-        var dir = directory ?? GetDefaultTranslationsDirectory();
+        if (directory is null)
+        {
+            // The packs of the user replace the ones that come with the program.
+            return [.. DiscoverPacks(Path.Combine(AppContext.BaseDirectory, "translations")), .. DiscoverPacks(GetDefaultTranslationsDirectory())];
+        }
+
+        var dir = directory;
         if (!Directory.Exists(dir))
             return [];
 

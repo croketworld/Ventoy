@@ -4,7 +4,8 @@ namespace Ventoy2026.Core.Services;
 
 public interface IVentoyBackend
 {
-    string ResolveVentoyInstallDirectory();
+    /// <summary>Gets a value indicating whether a drive is being written right now.</summary>
+    bool IsWriting { get; }
 
     Task<OperationResult> InstallAsync(
         InstallOptions options,

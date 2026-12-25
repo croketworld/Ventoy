@@ -59,14 +59,19 @@ public sealed class ConsoleRenderer(LocalizationService loc)
     public static void WriteInfo(string message) => WriteColored($"  {message}", ConsoleColor.Cyan);
     public static void WriteSuccess(string message) => WriteColored($"  ✓ {message}", ConsoleColor.Green);
     public static void WriteWarning(string message) => WriteColored($"  ! {message}", ConsoleColor.Yellow);
-    public static void WriteError(string message) => WriteColored($"  ✗ {message}", ConsoleColor.Red);
+    public static void WriteError(string message)
+    {
+        Console.ForegroundColor = ConsoleColor.Red;
+        Console.Error.WriteLine($"  ✗ {message}");
+        Console.ResetColor();
+    }
 
     public static string ReadPrompt(string promptText)
     {
         Console.WriteLine();
         Console.Write("  ");
         WriteInline($"{promptText}: ", ConsoleColor.White);
-        return (Console.ReadLine() ?? string.Empty).Trim();
+        return (Console.ReadLine() ?? throw new EndOfStreamException()).Trim();
     }
 
     /// <summary>

@@ -6,6 +6,9 @@ public sealed partial class MainForm
 {
     private void WireInstallEvents()
     {
+        // The installer for Windows does not let anybody choose these two.
+        _cmbCluster.Enabled = false;
+        _chkAlign4K.Enabled = false;
         _cmbInstallDrive.SelectedIndexChanged += (_, _) => UpdateInstallCommandPreview();
         _cmbPartition.SelectedIndexChanged += (_, _) => UpdateInstallCommandPreview();
         _cmbFileSystem.SelectedIndexChanged += (_, _) => UpdateInstallCommandPreview();
@@ -111,6 +114,7 @@ public sealed partial class MainForm
     {
         var result = await _cli.InstallAsync(
             drive.DriveLetterOrMount,
+            drive.HardwareId,
             GetSelectedPartitionToken(),
             GetSelectedFileSystemToken(),
             GetSelectedClusterKey(),

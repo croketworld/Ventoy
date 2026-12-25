@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Ventoy2026.Core.Models;
+using Ventoy2026.Core.Services;
 
 namespace Ventoy2026.WinForms.Services;
 
@@ -60,12 +61,15 @@ public sealed class VentoyCliClient
             args.Add("--installed-only");
         }
 
-        var (exitCode, stdout, _) = await RunCaptureAsync(args, onCommandPreview, ct);
-        return exitCode == 0 ? TryDeserializeList<UsbDriveInfo>(stdout) : [];
+        var (exitCode, stdout, stderr) = await RunCaptureAsync(args, onCommandPreview, ct);
+        return exitCode == 0
+            ? TryDeserializeList<UsbDriveInfo>(stdout)
+            : throw new DriveDetectionException(TryDeserializeResult(stdout)?.Message ?? stderr.Trim());
     }
 
     public Task<OperationResult> InstallAsync(
         string driveLetter,
+        string? hardwareId,
         string partitionStyle,
         string fileSystem,
         string clusterKey,
@@ -94,6 +98,12 @@ public sealed class VentoyCliClient
             "--yes",
             "--json-progress"
         };
+
+        if (hardwareId is not null)
+        {
+            args.Add("--hardware-id");
+            args.Add(hardwareId);
+        }
 
         if (!string.IsNullOrWhiteSpace(reservedSpace))
         {

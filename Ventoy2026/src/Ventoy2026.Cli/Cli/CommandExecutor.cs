@@ -157,6 +157,23 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         return 0;
     }
 
+    /// <summary>Gives the text that says why the drive cannot be taken for the chosen one, or null if it is.</summary>
+    private static string? FindIdentityProblem(ParsedCommand cmd, UsbDriveInfo drive)
+    {
+        var chosen = new ChosenDrive(cmd.HardwareId, cmd.HardwareModel, cmd.HardwareSize);
+        if (chosen == new ChosenDrive(HardwareId: null) || chosen.Matches(drive))
+        {
+            return null;
+        }
+
+        if (!HardwareIdentity.HasUniqueId(drive.HardwareId))
+        {
+            return "drive.unidentified";
+        }
+
+        return HardwareIdentity.HasSerial(drive.HardwareId) || chosen.IsComplete ? "drive.changed" : "drive.no_serial";
+    }
+
     private async Task<int> ExecuteInstallAsync(ParsedCommand cmd, CancellationToken ct)
     {
         var loc = orchestrator.Localization;
@@ -172,9 +189,9 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
             return Fail(cmd, loc.T("cli.error.drive_not_found", cmd.DriveTarget), 2);
         }
 
-        if (cmd.HardwareId is not null && !HardwareIdentity.Matches(cmd.HardwareId, drive.HardwareId))
+        if (FindIdentityProblem(cmd, drive) is { } problem)
         {
-            return Fail(cmd, loc.T("drive.changed", cmd.DriveTarget), 2);
+            return Fail(cmd, loc.T(problem, cmd.DriveTarget), 2);
         }
 
         var options = new InstallOptions

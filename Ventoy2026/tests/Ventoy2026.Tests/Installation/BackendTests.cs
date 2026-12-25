@@ -164,6 +164,19 @@ public sealed class BackendTests : IDisposable
     }
 
     [Fact]
+    public async Task ADriveWithoutSerialNumber_IsCheckedAgainJustBeforeWriting()
+    {
+        var chosen = _drive with { HardwareId = "U|" };
+        foreach (var found in new[] { chosen with { HardwareId = "U|S" }, chosen with { HardwareId = "V|" }, chosen with { Name = "Other" }, chosen with { SizeBytes = 1 } })
+        {
+            var runner = new FakeRunner(_ => throw new InvalidOperationException());
+            var result = await Backend(runner, isWindows: true, new FakeDetector(found)).InstallAsync(Options() with { TargetDrive = chosen });
+            Assert.Equal(_loc.T("drive.changed", "X:"), result.Message);
+            Assert.Empty(runner.Requests);
+        }
+    }
+
+    [Fact]
     public async Task APreviewShowsTheRealCommandAndRunsNothing()
     {
         var runner = new FakeRunner(_ => throw new InvalidOperationException());

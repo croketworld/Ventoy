@@ -89,6 +89,12 @@ public sealed partial class MainForm
             return;
         }
 
+        if (!HardwareIdentity.HasUniqueId(drive.HardwareId))
+        {
+            MessageBox.Show(this, _loc.T("drive.unidentified", drive.DriveLetterOrMount), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
         string? reserveArg = null;
         if (_chkReserveSpace.Checked)
         {
@@ -100,7 +106,7 @@ public sealed partial class MainForm
             reserveArg = _txtReserveSize.Text.Trim();
         }
 
-        if (!ConfirmDestructiveInstallTwice(drive))
+        if (!ConfirmDestructiveInstallTwice(drive) || !ConfirmDriveWithoutSerial(drive))
         {
             return;
         }
@@ -113,8 +119,7 @@ public sealed partial class MainForm
     private async Task ExecuteInstallCoreAsync(UsbDriveInfo drive, string? reserveArg)
     {
         var result = await _cli.InstallAsync(
-            drive.DriveLetterOrMount,
-            drive.HardwareId,
+            drive,
             GetSelectedPartitionToken(),
             GetSelectedFileSystemToken(),
             GetSelectedClusterKey(),
@@ -154,4 +159,15 @@ public sealed partial class MainForm
 
         return second == DialogResult.Yes;
     }
+
+    /// <summary>Asks apart for a drive that cannot be told from another one of the same model.</summary>
+    private bool ConfirmDriveWithoutSerial(UsbDriveInfo drive) =>
+        HardwareIdentity.HasSerial(drive.HardwareId)
+        || MessageBox.Show(
+            this,
+            _loc.T("install.confirm_no_serial", drive.DriveLetterOrMount, drive.Name, drive.FormattedSize),
+            Text,
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning,
+            MessageBoxDefaultButton.Button2) == DialogResult.Yes;
 }

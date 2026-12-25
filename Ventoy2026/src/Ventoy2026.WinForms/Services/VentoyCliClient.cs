@@ -65,8 +65,7 @@ public sealed class VentoyCliClient
     }
 
     public Task<OperationResult> InstallAsync(
-        string driveLetter,
-        string? hardwareId,
+        UsbDriveInfo drive,
         string partitionStyle,
         string fileSystem,
         string clusterKey,
@@ -78,7 +77,7 @@ public sealed class VentoyCliClient
         Action<string>? onCommandPreview = null,
         CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(driveLetter);
+        ArgumentNullException.ThrowIfNull(drive);
         ArgumentNullException.ThrowIfNull(partitionStyle);
         ArgumentNullException.ThrowIfNull(fileSystem);
         ArgumentNullException.ThrowIfNull(clusterKey);
@@ -86,7 +85,7 @@ public sealed class VentoyCliClient
         var args = new List<string>
         {
             "install",
-            "--drive", driveLetter,
+            "--drive", drive.DriveLetterOrMount,
             "--partition", partitionStyle.ToUpperInvariant(),
             "--fs", fileSystem.ToUpperInvariant(),
             "--cluster", clusterKey.ToUpperInvariant(),
@@ -96,11 +95,7 @@ public sealed class VentoyCliClient
             "--json-progress"
         };
 
-        if (hardwareId is not null)
-        {
-            args.Add("--hardware-id");
-            args.Add(hardwareId);
-        }
+        args.AddRange(ChosenDrive.GetArguments(drive));
 
         if (!string.IsNullOrWhiteSpace(reservedSpace))
         {

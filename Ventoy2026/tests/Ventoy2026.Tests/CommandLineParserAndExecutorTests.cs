@@ -189,7 +189,9 @@ public sealed class CommandLineParserAndExecutorTests
                 HardwareId = "U|0000000005\u0006\u0018",
                 SizeBytes = 16L * 1024 * 1024 * 1024,
                 IsVentoyInstalled = false
-            }
+            },
+            new() { DevicePath = @"\\.\PhysicalDrive4", PhysicalDriveNumber = 4, DriveLetterOrMount = "H:", Name = "No serial", HardwareId = "U|", SizeBytes = 64000 },
+            new() { DevicePath = @"\\.\PhysicalDrive5", PhysicalDriveNumber = 5, DriveLetterOrMount = "I:", Name = "Nothing", HardwareId = "|", SizeBytes = 64000 }
         };
 
         var fakeBackend = new FakeVentoyBackend();
@@ -235,7 +237,16 @@ public sealed class CommandLineParserAndExecutorTests
         Assert.Equal(0, await executor.ExecuteAsync(CommandLineParser.Parse(["install", "--drive", "G:", "--hardware-id", "U|0000000005", "--yes", "--json"])));
         Assert.Equal(2, fakeBackend.Installs.Count);
 
-        // 6. Update --all fails if one of them fails, also with JSON, and goes on with the rest
+        // 6. Without a serial number, the model and the size are needed. Without a unique identifier, it is refused
+        string[] noSerial = ["install", "--yes", "--json", "--drive", "H:", "--hardware-id", "U|"];
+        Assert.Equal(2, await executor.ExecuteAsync(CommandLineParser.Parse(noSerial)));
+        Assert.Equal(2, await executor.ExecuteAsync(CommandLineParser.Parse([.. noSerial, "--hardware-model", "No serial", "--hardware-size", "64001"])));
+        Assert.Equal(2, await executor.ExecuteAsync(CommandLineParser.Parse(["install", "--yes", "--json", "--drive", "I:", "--hardware-id", "|", "--hardware-model", "Nothing", "--hardware-size", "64000"])));
+        Assert.Equal(2, fakeBackend.Installs.Count);
+        Assert.Equal(0, await executor.ExecuteAsync(CommandLineParser.Parse([.. noSerial, "--hardware-model", "No serial", "--hardware-size", "64000"])));
+        Assert.Equal(3, fakeBackend.Installs.Count);
+
+        // 7. Update --all fails if one of them fails, also with JSON, and goes on with the rest
         fakeBackend.FailingDrive = "E:";
         Assert.Equal(1, await executor.ExecuteAsync(CommandLineParser.Parse(["update", "--all", "--json"])));
         Assert.Equal(4, fakeBackend.Updates.Count);

@@ -205,6 +205,8 @@ public sealed class LocalizationService
         ["drive.none_installed"] = "No se detectó ningún pendrive con Ventoy instalado.",
         ["drive.detection_failed"] = "No se han podido leer los pendrives: {0}",
         ["drive.changed"] = "{0} ya no es el pendrive que elegiste. No se ha escrito nada. Vuelve a elegirlo.",
+        ["drive.unidentified"] = "{0} no da un identificador propio, así que no se puede comprobar que sea el que elegiste. No se ha escrito nada.",
+        ["drive.no_serial"] = "{0} no da número de serie. Indica también su modelo y su tamaño con --hardware-model y --hardware-size. No se ha escrito nada.",
         ["drive.scanning"] = "Escaneando pendrives conectados...",
 
         ["update.header"] = "ACTUALIZAR VENTOY",
@@ -246,6 +248,7 @@ public sealed class LocalizationService
 
         ["install.confirm1"] = "ATENCIÓN: Se borrarán TODOS los datos de {0}. ¿Deseas continuar? (Y/N) [N]",
         ["install.confirm2"] = "SEGUNDA CONFIRMACIÓN: Esta acción destruirá todas las particiones de {0}. ¿Estás completamente seguro? (Y/N) [N]",
+        ["install.confirm_no_serial"] = "Este pendrive no se puede identificar del todo: {0} ({1}, {2}) no da número de serie. Si hay otro igual conectado, desconéctalo antes de seguir. ¿Seguro que es este?",
         ["install.cancelled"] = "Instalación cancelada por el usuario.",
         ["install.unsupported.fs"] = "Windows no puede preparar el pendrive con ese sistema de archivos. Usa exFAT, NTFS, FAT32 o UDF.",
         ["install.unsupported.cluster"] = "Ese tamaño de clúster no se puede aplicar en este sistema con ese formato. Usa el tamaño por defecto.",
@@ -389,6 +392,8 @@ COMANDOS DE LÍNEA DE ARGUMENTOS:
         --reserve <1gb|512mb>           Espacio reservado al final del disco
         --label <nombre>                Etiqueta del volumen; solo en Linux (por defecto: Ventoy)
         --hardware-id <id>              Escribir solo si el pendrive tiene este identificador (sale en list --json)
+        --hardware-model <modelo>       Modelo del pendrive; hace falta si no da número de serie
+        --hardware-size <bytes>         Tamaño del pendrive en bytes; hace falta si no da número de serie
         --yes                           Confirmar sin preguntas interactivas
         --dry-run                       Simular el proceso sin escribir en disco
         --json-progress                 Emitir progreso en JSON (para UI externa/WinForms)
@@ -494,6 +499,8 @@ EJEMPLOS:
         ["drive.none_installed"] = "No USB drives with Ventoy installed were detected.",
         ["drive.detection_failed"] = "The USB drives could not be read: {0}",
         ["drive.changed"] = "{0} is no longer the drive you chose. Nothing was written. Choose it again.",
+        ["drive.unidentified"] = "{0} gives no identifier of its own, so there is no way to check that it is the one you chose. Nothing was written.",
+        ["drive.no_serial"] = "{0} gives no serial number. Give its model and its size too, with --hardware-model and --hardware-size. Nothing was written.",
         ["drive.scanning"] = "Scanning connected USB drives...",
 
         ["update.header"] = "UPDATE VENTOY",
@@ -535,6 +542,7 @@ EJEMPLOS:
 
         ["install.confirm1"] = "WARNING: ALL data on {0} will be erased. Continue? (Y/N) [N]",
         ["install.confirm2"] = "DOUBLE CHECK: This will destroy all partitions on {0}. Are you completely sure? (Y/N) [N]",
+        ["install.confirm_no_serial"] = "This drive cannot be fully identified: {0} ({1}, {2}) gives no serial number. If another one like it is connected, unplug it before you go on. Are you sure this is the one?",
         ["install.cancelled"] = "Installation cancelled by user.",
         ["install.unsupported.fs"] = "Windows cannot prepare the drive with that filesystem. Use exFAT, NTFS, FAT32 or UDF.",
         ["install.unsupported.cluster"] = "That cluster size cannot be applied on this system with that format. Use the default size.",
@@ -678,6 +686,8 @@ COMMAND-LINE ARGUMENTS:
         --reserve <1gb|512mb>           Preserve space at the end of the disk
         --label <name>                  Volume label; only on Linux (default: Ventoy)
         --hardware-id <id>              Write only if the drive has this identifier (shown by list --json)
+        --hardware-model <model>        Model of the drive; needed if it gives no serial number
+        --hardware-size <bytes>         Size of the drive in bytes; needed if it gives no serial number
         --yes                           Skip interactive confirmation prompts
         --dry-run                       Simulate operation without writing to disk
         --json-progress                 Emit JSON progress lines (for external UI / WinForms)

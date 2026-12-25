@@ -21,15 +21,20 @@ public static class HardwareIdentity
         return hardwareId[..(position + 1)] + CleanSerial(hardwareId[(position + 1)..]);
     }
 
-    /// <summary>Says whether a drive is the one that was asked for. Without a serial number it is not known.</summary>
-    /// <param name="wanted">Identifier that was asked for.</param>
-    /// <param name="found">Identifier of the drive.</param>
-    /// <returns>Whether both parts are the same.</returns>
-    public static bool Matches(string? wanted, string? found) =>
-        Clean(wanted) is { } identifier
+    /// <summary>Says whether the drive gives its unique identifier.</summary>
+    /// <param name="hardwareId">Identifier of the drive.</param>
+    /// <returns>Whether it is there.</returns>
+    public static bool HasUniqueId(string? hardwareId) =>
+        hardwareId?.LastIndexOf(Separator, StringComparison.Ordinal) is > 0 and var position
+        && !string.IsNullOrWhiteSpace(hardwareId[..position]);
+
+    /// <summary>Says whether the drive gives a serial number that can be read.</summary>
+    /// <param name="hardwareId">Identifier of the drive.</param>
+    /// <returns>Whether it is there.</returns>
+    public static bool HasSerial(string? hardwareId) =>
+        Clean(hardwareId) is { Length: > 0 } identifier
         && identifier.Contains(Separator, StringComparison.Ordinal)
-        && identifier[^1] != Separator
-        && identifier == Clean(found);
+        && identifier[^1] != Separator;
 
     private static string CleanSerial(string serial) =>
         string.Concat(serial.Where(character => !char.IsControl(character))).Trim();

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Ventoy2026.Core.Models;
 
 namespace Ventoy2026.Cli.Cli;
@@ -37,6 +38,12 @@ public sealed record ParsedCommand
 
     /// <summary>Gets the identifier of the chosen drive. If the drive has another one, nothing is written.</summary>
     public string? HardwareId { get; init; }
+
+    /// <summary>Gets the model of the chosen drive. It is needed if the drive gives no serial number.</summary>
+    public string? HardwareModel { get; init; }
+
+    /// <summary>Gets the size in bytes of the chosen drive. It is needed if the drive gives no serial number.</summary>
+    public long? HardwareSize { get; init; }
     public bool UpdateAll { get; init; }
     public bool InstalledOnly { get; init; }
     public PartitionStyle PartitionStyle { get; init; } = PartitionStyle.Mbr;
@@ -101,6 +108,8 @@ public static class CommandLineParser
         string? lang = null;
         string? drive = null;
         string? hardwareId = null;
+        string? hardwareModel = null;
+        long? hardwareSize = null;
         bool updateAll = false;
         bool installedOnly = false;
         var partition = PartitionStyle.Mbr;
@@ -319,7 +328,17 @@ public static class CommandLineParser
                     break;
 
                 case "--HARDWARE-ID":
-                    hardwareId = NextValue();
+                    hardwareId = NextValue() ?? string.Empty;
+                    break;
+
+                case "--HARDWARE-MODEL":
+                    hardwareModel = NextValue();
+                    break;
+
+                case "--HARDWARE-SIZE":
+                    var sizeText = NextValue();
+                    if (!long.TryParse(sizeText, NumberStyles.None, CultureInfo.InvariantCulture, out var bytes)) return Error($"Invalid --hardware-size value '{sizeText}'. Use the size in bytes.", lang);
+                    hardwareSize = bytes;
                     break;
 
                 case "--ALL":
@@ -601,6 +620,8 @@ public static class CommandLineParser
             LanguageOverride = lang,
             DriveTarget = drive,
             HardwareId = hardwareId,
+            HardwareModel = hardwareModel,
+            HardwareSize = hardwareSize,
             UpdateAll = updateAll,
             InstalledOnly = installedOnly,
             PartitionStyle = partition,

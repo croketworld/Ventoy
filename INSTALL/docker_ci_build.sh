@@ -2,6 +2,9 @@
 
 VTOY_PATH=$PWD/..
 
+. ./efi_files.sh
+check_build_step || exit 1
+
 date +"%Y/%m/%d %H:%M:%S"
 echo downloading environment ...
 

@@ -1,19 +1,20 @@
 #!/usr/bin/expect -f
+# The passphrase comes in the standard input: other programs can read the arguments.
 
-set password [lindex $argv 0]
-set key_file  [lindex $argv 1]
-set cert_file [lindex $argv 2]
-set input_file [lindex $argv 3]
-set output_file [lindex $argv 4]
+gets stdin password
+lassign $argv key_file cert_file input_file output_file
 
+log_user 0
+spawn sbsign --key $key_file --cert $cert_file --output $output_file $input_file
+expect {
+    -nocase "pass phrase" { send -- "$password\r"; exp_continue }
+    eof {}
+    timeout { exit 1 }
+}
 
-spawn bash -c "sbsign --key '$key_file' --cert '$cert_file' --output '$output_file' '$input_file' 2>&1"
-expect -nocase -re "Enter PEM pass phrase:"
-send "$password\r"
-
-
-expect eof
-
-
-set ret [wait]
-exit [lindex $ret 3]
+set output $expect_out(buffer)
+set code [lindex [wait] 3]
+if {$code != 0} {
+    puts stderr $output
+}
+exit $code

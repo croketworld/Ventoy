@@ -4,5 +4,8 @@ services:
   ventoy:
     build: .
     privileged: true
+    environment:
+     - VENTOY_STEP
+     - VENTOY_UNSIGNED
     volumes:
      - .:/ventoy

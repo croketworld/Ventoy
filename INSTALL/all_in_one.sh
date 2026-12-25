@@ -2,6 +2,11 @@
 
 VTOY_PATH=$PWD/..
 
+# VENTOY_STEP=build only builds and VENTOY_STEP=pack only packs. Between them, sign_efi.sh signs, somewhere else.
+. ./efi_files.sh
+check_build_step || exit 1
+step=${VENTOY_STEP:-all}
+
 cilog() {
     datestr=$(date +"%Y/%m/%d %H:%M:%S")
     echo "$datestr $*"
@@ -15,6 +20,8 @@ cilog "prepare_env ..."
 sh prepare_env.sh >> $LOG 2>&1
 
 export PATH=$PATH:/opt/gcc-linaro-7.4.1-2019.02-x86_64_aarch64-linux-gnu/bin:/opt/aarch64--uclibc--stable-2020.08-1/bin:/opt/mips-loongson-gcc7.3-linux-gnu/2019.06-29/bin/:/opt/mips64el-linux-musl-gcc730/bin/
+
+if [ "$step" != "pack" ]; then
 
 cilog "build grub2 ..."
 cd $VTOY_PATH/GRUB2
@@ -68,7 +75,15 @@ sh build_aarch64.sh  >> $LOG 2>&1
 # cd $VTOY_PATH/VBLADE/vblade-master
 # sh build.sh  >> $LOG 2>&1
 
+fi
+
 cd $VTOY_PATH/INSTALL
+
+if [ "$step" = "build" ]; then
+    check_efi_exist || exit 1
+    echo "Built. Now sign it with sign_efi.sh, and then VENTOY_STEP=pack"
+    exit 0
+fi
 
 if [ "$1" = "CI" ]; then
     Ver=$(date +%m%d%H%M)

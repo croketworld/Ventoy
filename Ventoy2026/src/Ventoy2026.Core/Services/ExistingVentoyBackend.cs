@@ -26,6 +26,8 @@ public sealed partial class ExistingVentoyBackend(
     Func<string, bool> toolExists,
     IWriteProtectionReader? protection = null) : IVentoyBackend
 {
+    private static readonly string[] LinuxWritingStages = ["Create partitions", "Format partition", "writing data to disk"];
+
     private const int AccessDenied = 5;
     private const int ElevationRequired = 740;
     private int _writing;
@@ -290,7 +292,7 @@ public sealed partial class ExistingVentoyBackend(
     }
 
     private static bool HasLinuxStarted(string output) =>
-        new[] { "Create partitions", "Format partition", "writing data to disk" }.Any(stage => output.Contains(stage, StringComparison.OrdinalIgnoreCase));
+        LinuxWritingStages.Any(stage => output.Contains(stage, StringComparison.OrdinalIgnoreCase));
 
     private void ReportLinux(string line, IProgress<OperationProgress>? progress)
     {

@@ -43,7 +43,7 @@ public sealed class WindowsWriteProtectionReader(IProcessRunner runner) : IWrite
 
         try
         {
-            return Decide(JsonSerializer.Deserialize<Answer>(outcome.Output), installer);
+            return Decide(JsonSerializer.Deserialize<Answer>(outcome.Output) ?? new Answer(State: null, Allowed: null, IsActive: null, Others: null), installer);
         }
         catch (JsonException)
         {
@@ -51,23 +51,23 @@ public sealed class WindowsWriteProtectionReader(IProcessRunner runner) : IWrite
         }
     }
 
-    private static WriteProtection Decide(Answer? answer, string installer)
+    private static WriteProtection Decide(Answer answer, string installer)
     {
         // 0 off, 1 on, 2 audit, 3 on only for disks, 4 audit only for disks.
-        var isAllowed = answer?.Allowed?.Contains(installer, StringComparer.OrdinalIgnoreCase) == true;
+        var isAllowed = answer.Allowed?.Contains(installer, StringComparer.OrdinalIgnoreCase) == true;
         if (answer is { State: 1 or 3, IsActive: not false } && !isAllowed)
         {
             return new WriteProtection(WriteProtectionState.Blocks);
         }
 
-        if (answer?.Others is [var other, ..])
+        if (answer.Others is [var other, ..])
         {
             return new WriteProtection(WriteProtectionState.OtherAntivirus, PlainText.Clean(other ?? string.Empty));
         }
 
         return new WriteProtection(answer switch
         {
-            null or { State: null or < 0 or > 4 } or { IsActive: null } => WriteProtectionState.Unknown,
+            { State: null or < 0 or > 4 } or { IsActive: null } => WriteProtectionState.Unknown,
             { IsActive: false, Others: null } => WriteProtectionState.Unknown,
             { IsActive: true, State: 2 or 4 } => WriteProtectionState.Audit,
             _ => WriteProtectionState.None

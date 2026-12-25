@@ -251,7 +251,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         Console.WriteLine();
 
         var progress = new ImmediateProgress<OperationProgress>(ConsoleRenderer.RenderProgressBar);
-        var result = await orchestrator.UpdateAsync(drive, dryRun, progress, ct);
+        var result = await orchestrator.RunProtectedAsync(() => orchestrator.UpdateAsync(drive, dryRun, progress, ct), ui.AskAboutProtection);
 
         Console.WriteLine();
         if (result.Success) ConsoleRenderer.WriteSuccess(result.Message);
@@ -272,7 +272,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             Console.WriteLine();
             ConsoleRenderer.WriteInfo(loc.T("update.running_all", drives.Count, i + 1, drives.Count, d.DriveLetterOrMount));
             var progress = new ImmediateProgress<OperationProgress>(ConsoleRenderer.RenderProgressBar);
-            var res = await orchestrator.UpdateAsync(d, dryRun, progress, ct);
+            var res = await orchestrator.RunProtectedAsync(() => orchestrator.UpdateAsync(d, dryRun, progress, ct), ui.AskAboutProtection);
             if (!res.Success)
             {
                 allOk = false;
@@ -624,7 +624,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             Console.WriteLine();
 
             var progress = new ImmediateProgress<OperationProgress>(ConsoleRenderer.RenderProgressBar);
-            var result = await orchestrator.InstallAsync(options, progress, ct);
+            var result = await orchestrator.RunProtectedAsync(() => orchestrator.InstallAsync(options, progress, ct), ui.AskAboutProtection);
 
             Console.WriteLine();
             if (result.Success) ConsoleRenderer.WriteSuccess(result.Message);

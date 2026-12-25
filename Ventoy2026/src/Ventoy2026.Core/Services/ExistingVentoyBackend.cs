@@ -16,13 +16,15 @@ namespace Ventoy2026.Core.Services;
 /// <param name="package">Release of Ventoy.</param>
 /// <param name="isWindows">Whether the system is Windows.</param>
 /// <param name="toolExists">Says whether a program of Linux is installed.</param>
+/// <param name="protection">Reads the protections of Windows. Without it, they count as unknown.</param>
 public sealed partial class ExistingVentoyBackend(
     LocalizationService loc,
     IDriveDetector detector,
     IProcessRunner runner,
     VentoyPackage package,
     bool isWindows,
-    Func<string, bool> toolExists) : IVentoyBackend
+    Func<string, bool> toolExists,
+    IWriteProtectionReader? protection = null) : IVentoyBackend
 {
     private const int AccessDenied = 5;
     private const int ElevationRequired = 740;
@@ -30,6 +32,9 @@ public sealed partial class ExistingVentoyBackend(
 
     /// <inheritdoc />
     public bool IsWriting => Volatile.Read(ref _writing) != 0;
+
+    /// <inheritdoc />
+    public bool IsProtectionRiskAccepted { get; set; }
 
     /// <inheritdoc />
     public async Task<OperationResult> InstallAsync(
@@ -55,12 +60,12 @@ public sealed partial class ExistingVentoyBackend(
             return OperationResult.Fail(loc.T("install.missing_tool", format.FileName));
         }
 
-        if (await FindObstacleAsync(options.TargetDrive, mustHaveVentoy: false, cancellationToken).ConfigureAwait(false) is { } obstacle)
+        if (await FindObstacleAsync(options.TargetDrive, mustHaveVentoy: false, progress, cancellationToken).ConfigureAwait(false) is { } obstacle)
         {
             return obstacle;
         }
 
-        return await WriteAsync(request, format, loc.T("install.success", options.TargetDrive.DriveLetterOrMount), progress).ConfigureAwait(false);
+        return await WriteAsync(request, format, loc.T("install.success", options.TargetDrive.DriveLetterOrMount), "failure.no_partitions", progress).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -78,8 +83,8 @@ public sealed partial class ExistingVentoyBackend(
             return Preview(progress, success, request, format: null);
         }
 
-        return await FindObstacleAsync(drive, mustHaveVentoy: true, cancellationToken).ConfigureAwait(false)
-            ?? await WriteAsync(request, format: null, success, progress).ConfigureAwait(false);
+        return await FindObstacleAsync(drive, mustHaveVentoy: true, progress, cancellationToken).ConfigureAwait(false)
+            ?? await WriteAsync(request, format: null, success, "failure.update_unfinished", progress).ConfigureAwait(false);
     }
 
     /// <summary>Gives the arguments of the installer for Windows.</summary>
@@ -139,7 +144,7 @@ public sealed partial class ExistingVentoyBackend(
         : new("/bin/sh", [package.LinuxScript, .. arguments], package.Folder, answers);
 
     /// <summary>Looks for a reason not to write: an incomplete package, or a drive that is no longer the chosen one.</summary>
-    private async Task<OperationResult?> FindObstacleAsync(UsbDriveInfo chosen, bool mustHaveVentoy, CancellationToken cancellationToken)
+    private async Task<OperationResult?> FindObstacleAsync(UsbDriveInfo chosen, bool mustHaveVentoy, IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
     {
         var installer = isWindows ? package.FindWindowsInstaller(RuntimeInformation.OSArchitecture) : package.LinuxScript;
         var missing = package.MissingFile ?? (installer is null || !File.Exists(installer) ? "Ventoy2Disk" : null);
@@ -156,23 +161,50 @@ public sealed partial class ExistingVentoyBackend(
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        return mustHaveVentoy && !current.IsVentoyInstalled
-            ? OperationResult.Fail(loc.T("drive.none_installed"), 2)
-            : null;
+        if (mustHaveVentoy && !current.IsVentoyInstalled)
+        {
+            return OperationResult.Fail(loc.T("drive.none_installed"), 2);
+        }
+
+        var obstacle = isWindows ? await FindProtectionAsync(installer!, progress).ConfigureAwait(false) : null;
+        cancellationToken.ThrowIfCancellationRequested();
+        return obstacle;
     }
 
-    private async Task<OperationResult> WriteAsync(ProcessRequest request, ProcessRequest? format, string success, IProgress<OperationProgress>? progress)
+    /// <summary>Looks for a protection that would stop the installer after it has deleted the partitions.</summary>
+    private async Task<OperationResult?> FindProtectionAsync(string installer, IProgress<OperationProgress>? progress)
+    {
+        var found = protection is null
+            ? new WriteProtection(WriteProtectionState.Unknown)
+            : await protection.ReadAsync(installer).ConfigureAwait(false);
+        switch (found.State)
+        {
+            case WriteProtectionState.Blocks:
+                return OperationResult.Fail($"{loc.T("protection.blocks")}\n\n{loc.T("protection.how_to_allow", installer)}", ProtectionQuestion.BlockedExitCode);
+            case WriteProtectionState.Unknown when !IsProtectionRiskAccepted:
+                return OperationResult.Fail(loc.T("protection.unknown"), ProtectionQuestion.ExitCode);
+            case WriteProtectionState.OtherAntivirus when !IsProtectionRiskAccepted:
+                return OperationResult.Fail(loc.T("protection.other_antivirus", found.Product ?? string.Empty), ProtectionQuestion.ExitCode);
+            case WriteProtectionState.Audit:
+                progress?.Report(new OperationProgress(0, loc.T("protection.audit")));
+                return null;
+            default:
+                return null;
+        }
+    }
+
+    private async Task<OperationResult> WriteAsync(ProcessRequest request, ProcessRequest? format, string success, string unfinished, IProgress<OperationProgress>? progress)
     {
         progress?.Report(new OperationProgress(1, loc.T("progress.initializing")));
         Interlocked.Increment(ref _writing);
         try
         {
             var error = isWindows
-                ? await RunWindowsAsync(request, progress).ConfigureAwait(false)
-                : await RunLinuxAsync(request, format, progress).ConfigureAwait(false);
+                ? await RunWindowsAsync(request, unfinished, progress).ConfigureAwait(false)
+                : await RunLinuxAsync(request, format, unfinished, progress).ConfigureAwait(false);
             if (error is not null)
             {
-                progress?.Report(new OperationProgress(100, error, isError: true));
+                progress?.Report(new OperationProgress(100, error.Split('\n')[0], isError: true));
                 return OperationResult.Fail(error, commandExecuted: request.Display);
             }
         }
@@ -186,7 +218,7 @@ public sealed partial class ExistingVentoyBackend(
     }
 
     /// <summary>Runs the installer for Windows. The result is in a file, not in what it writes.</summary>
-    private async Task<string?> RunWindowsAsync(ProcessRequest request, IProgress<OperationProgress>? progress)
+    private async Task<string?> RunWindowsAsync(ProcessRequest request, string unfinished, IProgress<OperationProgress>? progress)
     {
         var files = new WindowsInstallerProgress(package.Folder);
         try
@@ -214,12 +246,26 @@ public sealed partial class ExistingVentoyBackend(
             return loc.T("install.needs_admin");
         }
 
-        return outcome.StartError is null && files.Succeeded()
-            ? null
-            : files.ReadError() ?? FirstText(outcome.Error, loc.T("install.exit_code", outcome.ExitCode));
+        if (outcome.StartError is not null)
+        {
+            return FirstText(PlainText.Clean(outcome.Error), loc.T("install.exit_code", outcome.ExitCode));
+        }
+
+        return files.Succeeded() ? null : Explain(files.ReadFailure(), outcome, request.FileName, unfinished);
     }
 
-    private async Task<string?> RunLinuxAsync(ProcessRequest request, ProcessRequest? format, IProgress<OperationProgress>? progress)
+    /// <summary>Says why it failed, how to solve it and how the drive may be now.</summary>
+    private string Explain(InstallerFailure failure, ProcessOutcome outcome, string installer, string unfinished)
+    {
+        var reason = failure.Reason is null
+            ? FirstText(failure.Detail, PlainText.Clean(outcome.Error), loc.T("install.exit_code", outcome.ExitCode))
+            : loc.T(failure.Reason, failure.ErrorCode ?? 0);
+        var solution = failure.ErrorCode == InstallerFailure.AccessDenied ? loc.T("protection.how_to_allow", installer) : null;
+        var drive = failure.MayHaveChangedDrive ? loc.T(unfinished) : null;
+        return string.Join("\n\n", new[] { reason, solution, drive }.Where(text => text is not null));
+    }
+
+    private async Task<string?> RunLinuxAsync(ProcessRequest request, ProcessRequest? format, string unfinished, IProgress<OperationProgress>? progress)
     {
         var outcome = await runner.RunAsync(request, line => ReportLinux(line, progress)).ConfigureAwait(false);
 
@@ -227,7 +273,8 @@ public sealed partial class ExistingVentoyBackend(
         if (outcome.ExitCode != 0 || !outcome.Output.Contains("successfully finished", StringComparison.Ordinal))
         {
             var lines = TerminalColour().Replace(outcome.Output, string.Empty).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-            return FirstText(outcome.Error, lines.LastOrDefault(), loc.T("install.exit_code", outcome.ExitCode));
+            var reason = FirstText(outcome.Error, lines.LastOrDefault(), loc.T("install.exit_code", outcome.ExitCode));
+            return HasLinuxStarted(outcome.Output) ? $"{reason}\n\n{loc.T(unfinished)}" : reason;
         }
 
         if (format is null)
@@ -241,6 +288,9 @@ public sealed partial class ExistingVentoyBackend(
             ? null
             : loc.T("install.format_failed", format.FileName, FirstText(formatted.Error, loc.T("install.exit_code", formatted.ExitCode)));
     }
+
+    private static bool HasLinuxStarted(string output) =>
+        new[] { "Create partitions", "Format partition", "writing data to disk" }.Any(stage => output.Contains(stage, StringComparison.OrdinalIgnoreCase));
 
     private void ReportLinux(string line, IProgress<OperationProgress>? progress)
     {

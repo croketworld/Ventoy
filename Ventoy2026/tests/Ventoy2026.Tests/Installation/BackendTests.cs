@@ -261,5 +261,5 @@ public sealed class BackendTests : IDisposable
     private InstallOptions Options() => new() { TargetDrive = _drive };
 
     private ExistingVentoyBackend Backend(FakeRunner runner, bool isWindows, FakeDetector? detector = null, bool tools = true) =>
-        new(_loc, detector ?? new FakeDetector(_drive), runner, new VentoyPackage(_folder), isWindows, _ => tools);
+        new(_loc, detector ?? new FakeDetector(_drive), runner, new VentoyPackage(_folder), isWindows, _ => tools, new FakeProtection(new WriteProtection(WriteProtectionState.None)));
 }

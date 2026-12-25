@@ -259,6 +259,21 @@ public sealed class LocalizationService
         ["install.package_incomplete"] = "La carpeta {0} no tiene la versión oficial de Ventoy completa (falta {1}). Descárgala de https://www.ventoy.net, descomprímela e indica su carpeta en la variable VENTOY_HOME.",
         ["install.croket_menu_incomplete"] = "La carpeta {0} no tiene el menú de arranque de CroketWorld completo (falta {1}). Usa --boot-menu official o indica la carpeta correcta en la variable VENTOY_HOME.",
         ["install.needs_admin"] = "Hacen falta permisos de administrador. Abre la aplicación como administrador y vuelve a intentarlo.",
+        ["protection.blocks"] = "El «Acceso controlado a carpetas» de Windows está activado y bloquearía a Ventoy a mitad de la instalación: el pendrive se quedaría sin particiones. No se ha escrito nada.",
+        ["protection.how_to_allow"] = "Para permitir solo este programa:\n1. Abre Seguridad de Windows y entra en «Protección contra virus y amenazas».\n2. Pulsa «Administrar la protección contra ransomware» y luego «Permitir una aplicación a través de Acceso controlado a carpetas».\n3. Pulsa «Agregar una aplicación permitida», «Examinar todas las aplicaciones» y elige:\n{0}\nNo hace falta desactivar la protección. Si el equipo es de una empresa, pídeselo a quien lo administra.",
+        ["protection.unknown"] = "No se ha podido comprobar si Windows va a bloquear a Ventoy. Si lo bloquea a mitad, el pendrive se quedará sin particiones. No se ha escrito nada todavía.",
+        ["protection.other_antivirus"] = "Tienes otro antivirus activo ({0}) y no se puede comprobar si bloqueará a Ventoy. Si lo bloquea a mitad, el pendrive se quedará sin particiones. Mira antes si tiene una protección contra ransomware o de discos. No se ha escrito nada todavía.",
+        ["protection.audit"] = "El «Acceso controlado a carpetas» está en modo auditoría: lo apunta, pero no bloquea.",
+        ["protection.continue"] = "¿Continuar de todas formas? (Y/N) [N]",
+        ["protection.continue_window"] = "¿Continuar de todas formas?",
+        ["protection.flag_hint"] = "Para continuar de todas formas, añade --accept-protection-risk.",
+        ["failure.denied"] = "Windows no ha dejado escribir en el pendrive (error {0}). Casi siempre es el «Acceso controlado a carpetas» de Windows u otro antivirus.",
+        ["failure.write_protected"] = "El pendrive está protegido contra escritura (error {0}). Si tiene una pestaña de bloqueo, muévela.",
+        ["failure.in_use"] = "Otro programa está usando el pendrive. Cierra las ventanas y los programas que lo tengan abierto y vuelve a intentarlo.",
+        ["failure.unplugged"] = "El pendrive ha dejado de responder (error {0}). Conéctalo directamente al equipo, en otro puerto, y vuelve a intentarlo.",
+        ["failure.write_error"] = "Windows ha dado el error {0} al escribir en el pendrive.",
+        ["failure.no_partitions"] = "ATENCIÓN: el pendrive puede haber quedado sin particiones y sin los archivos que tenía.\nPara recuperarlo:\n1. Resuelve la causa del fallo.\n2. Desconéctalo y vuelve a conectarlo.\n3. Instala Ventoy otra vez en él.\nPara usarlo como un pendrive normal, crea un volumen nuevo en Administración de discos (Windows + X) o en el programa de discos de Linux. Comprueba antes que es el disco correcto.\nSi necesitas los archivos que tenía, no escribas nada más en él.",
+        ["failure.update_unfinished"] = "ATENCIÓN: la actualización puede haberse quedado a medias y el pendrive puede no arrancar.\nNo lo formatees todavía. Si ves tus archivos, cópialos en otro sitio. Después resuelve la causa del fallo y vuelve a actualizar.",
         ["install.exit_code"] = "el instalador de Ventoy ha terminado con el código {0}",
         ["install.format_failed"] = "Ventoy está instalado, pero {0} no ha podido dar el formato elegido: {1}",
         ["install.no_interrupt"] = "Se está escribiendo en el pendrive. No se puede interrumpir sin estropearlo: espera a que termine.",
@@ -396,6 +411,7 @@ COMANDOS DE LÍNEA DE ARGUMENTOS:
         --hardware-id <id>              Escribir solo si el pendrive tiene este identificador (sale en list --json)
         --hardware-model <modelo>       Modelo del pendrive; hace falta si no da número de serie
         --hardware-size <bytes>         Tamaño del pendrive en bytes; hace falta si no da número de serie
+        --accept-protection-risk        Seguir sin saber si Windows u otro antivirus lo bloqueará, también en update
         --yes                           Confirmar sin preguntas interactivas
         --dry-run                       Simular el proceso sin escribir en disco
         --json-progress                 Emitir progreso en JSON (para UI externa/WinForms)
@@ -555,6 +571,21 @@ EJEMPLOS:
         ["install.package_incomplete"] = "The folder {0} does not have the complete official release of Ventoy ({1} is missing). Download it from https://www.ventoy.net, unpack it and set its folder in the variable VENTOY_HOME.",
         ["install.croket_menu_incomplete"] = "The folder {0} does not have the complete boot menu of CroketWorld ({1} is missing). Use --boot-menu official, or set the right folder in the variable VENTOY_HOME.",
         ["install.needs_admin"] = "Administrator permission is needed. Open the application as administrator and try again.",
+        ["protection.blocks"] = "Controlled folder access of Windows is on and would stop Ventoy halfway: the drive would be left without partitions. Nothing was written.",
+        ["protection.how_to_allow"] = "To allow only this program:\n1. Open Windows Security and go to \"Virus & threat protection\".\n2. Choose \"Manage ransomware protection\" and then \"Allow an app through Controlled folder access\".\n3. Choose \"Add an allowed app\", \"Browse all apps\", and pick:\n{0}\nThere is no need to turn the protection off. If the computer belongs to a company, ask whoever manages it.",
+        ["protection.unknown"] = "It was not possible to check whether Windows will block Ventoy. If it does so halfway, the drive will be left without partitions. Nothing has been written yet.",
+        ["protection.other_antivirus"] = "Another antivirus is on ({0}), and it is not possible to check whether it will block Ventoy. If it does so halfway, the drive will be left without partitions. See first whether it has a protection against ransomware or for disks. Nothing has been written yet.",
+        ["protection.audit"] = "Controlled folder access is in audit mode: it takes note, but does not block.",
+        ["protection.continue"] = "Go on anyway? (Y/N) [N]",
+        ["protection.continue_window"] = "Go on anyway?",
+        ["protection.flag_hint"] = "To go on anyway, add --accept-protection-risk.",
+        ["failure.denied"] = "Windows did not allow writing to the drive (error {0}). It is almost always Controlled folder access of Windows, or another antivirus.",
+        ["failure.write_protected"] = "The drive is write-protected (error {0}). If it has a lock switch, move it.",
+        ["failure.in_use"] = "Another program is using the drive. Close the windows and programs that have it open and try again.",
+        ["failure.unplugged"] = "The drive stopped answering (error {0}). Plug it straight into the computer, in another port, and try again.",
+        ["failure.write_error"] = "Windows gave error {0} while writing to the drive.",
+        ["failure.no_partitions"] = "WARNING: the drive may have been left without partitions and without the files that it had.\nTo recover it:\n1. Solve the cause of the failure.\n2. Unplug it and plug it in again.\n3. Install Ventoy on it again.\nTo use it as an ordinary drive, create a new volume in Disk Management (Windows + X) or in the disks program of Linux. Check first that it is the right disk.\nIf you need the files that it had, do not write anything else to it.",
+        ["failure.update_unfinished"] = "WARNING: the update may be unfinished and the drive may not boot.\nDo not format it yet. If you can see your files, copy them somewhere else. Then solve the cause of the failure and update again.",
         ["install.exit_code"] = "the Ventoy installer ended with code {0}",
         ["install.format_failed"] = "Ventoy is installed, but {0} could not apply the chosen format: {1}",
         ["install.no_interrupt"] = "The drive is being written. It cannot be stopped without breaking it: wait until it ends.",
@@ -692,6 +723,7 @@ COMMAND-LINE ARGUMENTS:
         --hardware-id <id>              Write only if the drive has this identifier (shown by list --json)
         --hardware-model <model>        Model of the drive; needed if it gives no serial number
         --hardware-size <bytes>         Size of the drive in bytes; needed if it gives no serial number
+        --accept-protection-risk        Go on without knowing if Windows or another antivirus will block it, also in update
         --yes                           Skip interactive confirmation prompts
         --dry-run                       Simulate operation without writing to disk
         --json-progress                 Emit JSON progress lines (for external UI / WinForms)

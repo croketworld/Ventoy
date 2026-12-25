@@ -181,7 +181,7 @@ public sealed partial class MainForm : Form
     {
         _progressBar.IsError = !res.Success;
         _progressBar.Value = 100;
-        _lblStage.Text = res.Message;
+        _lblStage.Text = res.Message.Split('\n')[0];
         var text = res.GeneratedPassword is null
             ? res.Message
             : $"{res.Message}\n\n{_loc.T("unattended.generated_password", res.GeneratedPassword)}";

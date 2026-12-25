@@ -6,6 +6,9 @@ namespace Ventoy2026.Core.Services.Installation;
 /// <param name="folder">Folder where it runs.</param>
 internal sealed class WindowsInstallerProgress(string folder)
 {
+    // The log of one run has a few KB. More than this is not read.
+    private const int LongestText = 1 << 20;
+
     private readonly string _percent = Path.Combine(folder, "cli_percent.txt");
     private readonly string _done = Path.Combine(folder, "cli_done.txt");
     private readonly string _log = Path.Combine(folder, "cli_log.txt");
@@ -28,14 +31,9 @@ internal sealed class WindowsInstallerProgress(string folder)
     /// <returns>Whether it did.</returns>
     public bool Succeeded() => Read(_done) == "0";
 
-    /// <summary>Gives the last error of this run.</summary>
-    /// <returns>The error, or null.</returns>
-    public string? ReadError()
-    {
-        var text = Read(_log, _logStart);
-        var line = text?.Split('\n').LastOrDefault(candidate => candidate.Contains("[ERROR]", StringComparison.Ordinal) && !candidate.Contains("####", StringComparison.Ordinal));
-        return line?[(line.IndexOf("[ERROR]", StringComparison.Ordinal) + 7)..].Trim();
-    }
+    /// <summary>Gives the reason of the failure of this run.</summary>
+    /// <returns>The failure.</returns>
+    public InstallerFailure ReadFailure() => InstallerFailure.Read(Read(_log, _logStart));
 
     private static string? Read(string path, long start = 0)
     {
@@ -44,9 +42,10 @@ internal sealed class WindowsInstallerProgress(string folder)
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             stream.Position = Math.Min(start, stream.Length);
             using var reader = new StreamReader(stream);
-            return reader.ReadToEnd().Trim();
+            var text = new char[LongestText];
+            return new string(text, 0, reader.ReadBlock(text)).Trim();
         }
-        catch (IOException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // The installer is writing it, or it is not there yet.
             return null;

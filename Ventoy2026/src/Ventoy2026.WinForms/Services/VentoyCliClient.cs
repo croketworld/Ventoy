@@ -72,6 +72,7 @@ public sealed class VentoyCliClient
         string? reservedSpace,
         bool align4Kb,
         bool dryRun,
+        bool acceptsProtectionRisk,
         string lang,
         IProgress<OperationProgress>? progress = null,
         Action<string>? onCommandPreview = null,
@@ -108,6 +109,11 @@ public sealed class VentoyCliClient
             args.Add("--dry-run");
         }
 
+        if (acceptsProtectionRisk)
+        {
+            args.Add("--accept-protection-risk");
+        }
+
         return RunStreamingOperationAsync(args, progress, onCommandPreview, ct);
     }
 
@@ -115,6 +121,7 @@ public sealed class VentoyCliClient
         string? driveLetter,
         bool updateAll,
         bool dryRun,
+        bool acceptsProtectionRisk,
         string lang,
         IProgress<OperationProgress>? progress = null,
         Action<string>? onCommandPreview = null,
@@ -134,6 +141,11 @@ public sealed class VentoyCliClient
         if (dryRun)
         {
             args.Add("--dry-run");
+        }
+
+        if (acceptsProtectionRisk)
+        {
+            args.Add("--accept-protection-risk");
         }
 
         return RunStreamingOperationAsync(args, progress, onCommandPreview, ct);

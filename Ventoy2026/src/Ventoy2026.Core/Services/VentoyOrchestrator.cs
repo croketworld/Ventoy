@@ -36,7 +36,8 @@ public sealed class VentoyOrchestrator
             runner,
             VentoyPackage.Find(Environment.GetEnvironmentVariable("VENTOY_HOME"), AppContext.BaseDirectory, bootMenu),
             OperatingSystem.IsWindows(),
-            LinuxDriveDetector.IsInstalled);
+            LinuxDriveDetector.IsInstalled,
+            new WindowsWriteProtectionReader(runner));
         ImageManager = imageManager ?? new VentoyImageManager(Localization);
         Unattended = unattended ?? new UnattendedService(Localization);
         IsoCatalog = isoCatalog ?? new IsoCatalogService(Localization, ImageManager);
@@ -64,6 +65,29 @@ public sealed class VentoyOrchestrator
     /// <returns>The sizes.</returns>
     public static IReadOnlyList<ClusterSizeOption> GetClusterSizes(FileSystemType fileSystem) =>
         InstallerLimits.GetClusterSizes(fileSystem, OperatingSystem.IsWindows());
+
+    /// <summary>Runs an operation that writes and asks first if a protection may stop it.</summary>
+    /// <param name="run">Runs the operation.</param>
+    /// <param name="ask">Shows the reason and gives the answer.</param>
+    /// <returns>The result.</returns>
+    public Task<OperationResult> RunProtectedAsync(Func<Task<OperationResult>> run, Func<string, bool> ask)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        return ProtectionQuestion.RunAsync(
+            async isAccepted =>
+            {
+                Backend.IsProtectionRiskAccepted = isAccepted;
+                try
+                {
+                    return await run().ConfigureAwait(false);
+                }
+                finally
+                {
+                    Backend.IsProtectionRiskAccepted = false;
+                }
+            },
+            ask);
+    }
 
     public Task<OperationResult> InstallAsync(
         InstallOptions options,

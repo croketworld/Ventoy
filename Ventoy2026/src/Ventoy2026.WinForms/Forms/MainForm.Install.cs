@@ -1,4 +1,5 @@
 using Ventoy2026.Core.Models;
+using Ventoy2026.Core.Services.Installation;
 
 namespace Ventoy2026.WinForms.Forms;
 
@@ -118,21 +119,34 @@ public sealed partial class MainForm
 
     private async Task ExecuteInstallCoreAsync(UsbDriveInfo drive, string? reserveArg)
     {
-        var result = await _cli.InstallAsync(
-            drive,
-            GetSelectedPartitionToken(),
-            GetSelectedFileSystemToken(),
-            GetSelectedClusterKey(),
-            reserveArg,
-            _chkAlign4K.Checked,
-            _chkDryRun.Checked,
-            CurrentLocaleCode,
-            CreateUiProgress(),
-            SetLastCommand);
+        var result = await ProtectionQuestion.RunAsync(
+            accepted => _cli.InstallAsync(
+                drive,
+                GetSelectedPartitionToken(),
+                GetSelectedFileSystemToken(),
+                GetSelectedClusterKey(),
+                reserveArg,
+                _chkAlign4K.Checked,
+                _chkDryRun.Checked,
+                accepted,
+                CurrentLocaleCode,
+                CreateUiProgress(),
+                SetLastCommand),
+            ConfirmProtectionRisk);
 
         ShowOperationOutcome(result);
         await RefreshDrivesAndTabsAsync();
     }
+
+    /// <summary>Asks whether to write without knowing if a protection will stop the installer.</summary>
+    private bool ConfirmProtectionRisk(string reason) =>
+        MessageBox.Show(
+            this,
+            $"{reason}\n\n{_loc.T("protection.continue_window")}",
+            Text,
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning,
+            MessageBoxDefaultButton.Button2) == DialogResult.Yes;
 
     private bool ConfirmDestructiveInstallTwice(UsbDriveInfo drive)
     {

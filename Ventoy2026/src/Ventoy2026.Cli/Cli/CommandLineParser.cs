@@ -44,6 +44,9 @@ public sealed record ParsedCommand
 
     /// <summary>Gets the size in bytes of the chosen drive. It is needed if the drive gives no serial number.</summary>
     public long? HardwareSize { get; init; }
+
+    /// <summary>Gets a value indicating whether to go on without knowing if a protection will stop the installer.</summary>
+    public bool AcceptsProtectionRisk { get; init; }
     public bool UpdateAll { get; init; }
     public bool InstalledOnly { get; init; }
     public PartitionStyle PartitionStyle { get; init; } = PartitionStyle.Mbr;
@@ -113,6 +116,7 @@ public static class CommandLineParser
         string? hardwareId = null;
         string? hardwareModel = null;
         long? hardwareSize = null;
+        bool acceptsProtectionRisk = false;
         bool updateAll = false;
         bool installedOnly = false;
         var partition = PartitionStyle.Mbr;
@@ -337,6 +341,10 @@ public static class CommandLineParser
 
                 case "--HARDWARE-MODEL":
                     hardwareModel = NextValue();
+                    break;
+
+                case "--ACCEPT-PROTECTION-RISK":
+                    acceptsProtectionRisk = true;
                     break;
 
                 case "--HARDWARE-SIZE":
@@ -633,6 +641,7 @@ public static class CommandLineParser
             HardwareId = hardwareId,
             HardwareModel = hardwareModel,
             HardwareSize = hardwareSize,
+            AcceptsProtectionRisk = acceptsProtectionRisk,
             UpdateAll = updateAll,
             InstalledOnly = installedOnly,
             PartitionStyle = partition,

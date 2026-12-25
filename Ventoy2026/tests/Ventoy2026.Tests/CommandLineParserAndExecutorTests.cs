@@ -3,6 +3,7 @@ using Ventoy2026.Cli.Ui;
 using Ventoy2026.Core.Localization;
 using Ventoy2026.Core.Models;
 using Ventoy2026.Core.Services;
+using Ventoy2026.Core.Services.Installation;
 using Xunit;
 
 namespace Ventoy2026.Tests;
@@ -250,6 +251,20 @@ public sealed class CommandLineParserAndExecutorTests
         fakeBackend.FailingDrive = "E:";
         Assert.Equal(1, await executor.ExecuteAsync(CommandLineParser.Parse(["update", "--all", "--json"])));
         Assert.Equal(4, fakeBackend.Updates.Count);
+
+        // 8. "--yes" does not accept the risk of a protection that cannot be read. Its own option does, once
+        fakeBackend.FailingDrive = null;
+        fakeBackend.NeedsAnswer = true;
+        foreach (var command in new string[][] { ["install", "--drive", "G:", "--yes"], ["install", "--drive", "G:", "--yes", "--json"], ["update", "--drive", "E:", "--yes"] })
+        {
+            Assert.Equal(ProtectionQuestion.ExitCode, await executor.ExecuteAsync(CommandLineParser.Parse(command)));
+            Assert.Equal((3, 4), (fakeBackend.Installs.Count, fakeBackend.Updates.Count));
+        }
+
+        Assert.Equal(0, await executor.ExecuteAsync(CommandLineParser.Parse(["install", "--drive", "G:", "--yes", "--accept-protection-risk"])));
+        Assert.Equal(0, await executor.ExecuteAsync(CommandLineParser.Parse(["update", "--all", "--json", "--accept-protection-risk"])));
+        Assert.Equal((4, 6), (fakeBackend.Installs.Count, fakeBackend.Updates.Count));
+        Assert.False(fakeBackend.IsProtectionRiskAccepted);
     }
 
     private sealed class FakeDriveDetector(IReadOnlyList<UsbDriveInfo> drives) : IDriveDetector
@@ -269,11 +284,20 @@ public sealed class CommandLineParserAndExecutorTests
 
         public bool IsWriting => false;
 
+        public bool IsProtectionRiskAccepted { get; set; }
+
+        public bool NeedsAnswer { get; set; }
+
         public Task<OperationResult> InstallAsync(
             InstallOptions options,
             IProgress<OperationProgress>? progress = null,
             CancellationToken cancellationToken = default)
         {
+            if (NeedsAnswer && !IsProtectionRiskAccepted)
+            {
+                return Task.FromResult(OperationResult.Fail("unknown", ProtectionQuestion.ExitCode));
+            }
+
             Installs.Add(options);
             progress?.Report(new OperationProgress(100, "Completed", isCompleted: true));
             return Task.FromResult(OperationResult.Ok($"Installed on {options.TargetDrive.DriveLetterOrMount}"));
@@ -285,6 +309,11 @@ public sealed class CommandLineParserAndExecutorTests
             IProgress<OperationProgress>? progress = null,
             CancellationToken cancellationToken = default)
         {
+            if (NeedsAnswer && !IsProtectionRiskAccepted)
+            {
+                return Task.FromResult(OperationResult.Fail("unknown", ProtectionQuestion.ExitCode));
+            }
+
             Updates.Add(drive);
             progress?.Report(new OperationProgress(100, "Completed", isCompleted: true));
             if (drive.DriveLetterOrMount == FailingDrive)

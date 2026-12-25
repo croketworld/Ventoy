@@ -1,4 +1,5 @@
 using Ventoy2026.Core.Models;
+using Ventoy2026.Core.Services.Installation;
 
 namespace Ventoy2026.WinForms.Forms;
 
@@ -59,13 +60,16 @@ public sealed partial class MainForm
 
     private async Task ExecuteUpdateCoreAsync(string? driveLetter, bool updateAll)
     {
-        var result = await _cli.UpdateAsync(
-            driveLetter,
-            updateAll,
-            _chkDryRun.Checked,
-            CurrentLocaleCode,
-            CreateUiProgress(),
-            SetLastCommand);
+        var result = await ProtectionQuestion.RunAsync(
+            accepted => _cli.UpdateAsync(
+                driveLetter,
+                updateAll,
+                _chkDryRun.Checked,
+                accepted,
+                CurrentLocaleCode,
+                CreateUiProgress(),
+                SetLastCommand),
+            ConfirmProtectionRisk);
 
         ShowOperationOutcome(result);
         await RefreshDrivesAndTabsAsync();

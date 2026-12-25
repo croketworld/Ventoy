@@ -74,6 +74,16 @@ public sealed class ConsoleRenderer(LocalizationService loc)
         return (Console.ReadLine() ?? throw new EndOfStreamException()).Trim();
     }
 
+    /// <summary>Warns that a protection may stop the installer and asks whether to go on.</summary>
+    /// <param name="reason">What is known.</param>
+    /// <returns>Whether to go on.</returns>
+    public bool AskAboutProtection(string reason)
+    {
+        Console.WriteLine();
+        WriteWarning(reason);
+        return ReadYesNoOrBack(loc.T("protection.continue"), defaultYes: false, allowBack: false) == true;
+    }
+
     /// <summary>
     /// Prompts Y/N with support for optional "0" back command.
     /// Returns true for Yes, false for No, null for Back.

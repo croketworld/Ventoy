@@ -2,6 +2,7 @@ using System.Text.Json;
 using Ventoy2026.Cli.Ui;
 using Ventoy2026.Core.Models;
 using Ventoy2026.Core.Services;
+using Ventoy2026.Core.Services.Installation;
 
 namespace Ventoy2026.Cli.Cli;
 
@@ -174,6 +175,18 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         return HardwareIdentity.HasSerial(drive.HardwareId) || chosen.IsComplete ? "drive.changed" : "drive.no_serial";
     }
 
+    /// <summary>Asks only if there is somebody to answer. "--yes" does not accept this risk.</summary>
+    private bool AcceptsRisk(ParsedCommand cmd, string reason) =>
+        cmd.AcceptsProtectionRisk || (!cmd.AutoConfirm && !cmd.JsonOutput && ui.AskAboutProtection(reason));
+
+    private void WriteRiskHint(ParsedCommand cmd, OperationResult result)
+    {
+        if (cmd.AutoConfirm && result.ExitCode == ProtectionQuestion.ExitCode)
+        {
+            ConsoleRenderer.WriteWarning(orchestrator.Localization.T("protection.flag_hint"));
+        }
+    }
+
     private async Task<int> ExecuteInstallAsync(ParsedCommand cmd, CancellationToken ct)
     {
         var loc = orchestrator.Localization;
@@ -230,7 +243,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         }
 
         var progress = CreateProgressHandler(cmd.JsonOutput);
-        var result = await orchestrator.InstallAsync(options, progress, ct);
+        var result = await orchestrator.RunProtectedAsync(() => orchestrator.InstallAsync(options, progress, ct), reason => AcceptsRisk(cmd, reason));
 
         if (cmd.JsonOutput)
         {
@@ -245,6 +258,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         {
             Console.WriteLine();
             ConsoleRenderer.WriteError(loc.T("install.failed", drive.DriveLetterOrMount, result.Message));
+            WriteRiskHint(cmd, result);
         }
 
         return result.Success ? 0 : (result.ExitCode == 0 ? 1 : result.ExitCode);
@@ -272,7 +286,9 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
                     ConsoleRenderer.WriteInfo(loc.T("update.running_all", installed.Count, i + 1, installed.Count, d.DriveLetterOrMount));
                 }
 
-                var res = await orchestrator.UpdateAsync(d, cmd.DryRun, CreateProgressHandler(cmd.JsonOutput), ct);
+                var res = await orchestrator.RunProtectedAsync(
+                    () => orchestrator.UpdateAsync(d, cmd.DryRun, CreateProgressHandler(cmd.JsonOutput), ct),
+                    reason => AcceptsRisk(cmd, reason));
                 allOk &= res.Success;
                 if (cmd.JsonOutput)
                 {
@@ -281,6 +297,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
                 else if (!res.Success)
                 {
                     ConsoleRenderer.WriteError(loc.T("update.failed", d.DriveLetterOrMount, res.Message));
+                    WriteRiskHint(cmd, res);
                 }
             }
 
@@ -309,7 +326,9 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
             Console.WriteLine();
         }
 
-        var result = await orchestrator.UpdateAsync(target, cmd.DryRun, CreateProgressHandler(cmd.JsonOutput), ct);
+        var result = await orchestrator.RunProtectedAsync(
+            () => orchestrator.UpdateAsync(target, cmd.DryRun, CreateProgressHandler(cmd.JsonOutput), ct),
+            reason => AcceptsRisk(cmd, reason));
         if (cmd.JsonOutput)
         {
             Console.WriteLine(JsonSerializer.Serialize(result));
@@ -323,6 +342,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         {
             Console.WriteLine();
             ConsoleRenderer.WriteError(loc.T("update.failed", target.DriveLetterOrMount, result.Message));
+            WriteRiskHint(cmd, result);
         }
 
         return result.Success ? 0 : (result.ExitCode == 0 ? 1 : result.ExitCode);

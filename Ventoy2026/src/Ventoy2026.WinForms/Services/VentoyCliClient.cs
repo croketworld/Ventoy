@@ -61,10 +61,7 @@ public sealed class VentoyCliClient
             args.Add("--installed-only");
         }
 
-        var (exitCode, stdout, stderr) = await RunCaptureAsync(args, onCommandPreview, ct);
-        return exitCode == 0
-            ? TryDeserializeList<UsbDriveInfo>(stdout)
-            : throw new DriveDetectionException(TryDeserializeResult(stdout)?.Message ?? stderr.Trim());
+        return await ReadListAsync<UsbDriveInfo>(args, onCommandPreview, ct);
     }
 
     public Task<OperationResult> InstallAsync(
@@ -155,8 +152,7 @@ public sealed class VentoyCliClient
     {
         ArgumentNullException.ThrowIfNull(driveLetter);
         var args = new List<string> { "images", "list", "--drive", driveLetter, "--json", "--lang", lang };
-        var (exitCode, stdout, _) = await RunCaptureAsync(args, onCommandPreview, ct);
-        return exitCode == 0 ? TryDeserializeList<BootImageInfo>(stdout) : [];
+        return await ReadListAsync<BootImageInfo>(args, onCommandPreview, ct);
     }
 
     public Task<OperationResult> AddImageAsync(
@@ -326,8 +322,7 @@ public sealed class VentoyCliClient
     {
         ArgumentNullException.ThrowIfNull(driveLetter);
         var args = new List<string> { "unattended", "list", "--drive", driveLetter, "--json", "--lang", lang };
-        var (exitCode, stdout, _) = await RunCaptureAsync(args, onCommandPreview, ct);
-        return exitCode == 0 ? TryDeserializeList<UnattendedAssignment>(stdout) : [];
+        return await ReadListAsync<UnattendedAssignment>(args, onCommandPreview, ct);
     }
 
     public Task<OperationResult> CreateUnattendedAsync(
@@ -426,8 +421,7 @@ public sealed class VentoyCliClient
             args.Add(category);
         }
 
-        var (exitCode, stdout, _) = await RunCaptureAsync(args, onCommandPreview, ct);
-        return exitCode == 0 ? TryDeserializeList<OfficialIsoEntry>(stdout) : [];
+        return await ReadListAsync<OfficialIsoEntry>(args, onCommandPreview, ct);
     }
 
     public Task<OperationResult> DownloadCatalogAsync(
@@ -570,7 +564,9 @@ public sealed class VentoyCliClient
             if (TryParseStreamLine(trimmed, out var snap, out var res))
             {
                 if (snap is not null) progress?.Report(snap);
-                if (res is not null) finalResult = res;
+
+                // With several drives there are several results: one failure is enough to say it.
+                if (res is not null && finalResult is not { Success: false }) finalResult = res;
             }
         }
 
@@ -581,6 +577,15 @@ public sealed class VentoyCliClient
             process.ExitCode == 0,
             process.ExitCode == 0 ? "OK" : stderr.Trim(),
             exitCode: process.ExitCode);
+    }
+
+    /// <summary>Reads a list. A failure is not the same as an empty list.</summary>
+    private async Task<IReadOnlyList<T>> ReadListAsync<T>(List<string> args, Action<string>? onCommandPreview, CancellationToken ct)
+    {
+        var (exitCode, stdout, stderr) = await RunCaptureAsync(args, onCommandPreview, ct);
+        return exitCode == 0
+            ? TryDeserializeList<T>(stdout)
+            : throw new VentoyConfigurationException(TryDeserializeResult(stdout)?.Message ?? stderr.Trim());
     }
 
     private async Task<(int ExitCode, string StdOut, string StdErr)> RunCaptureAsync(

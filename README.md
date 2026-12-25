@@ -118,6 +118,9 @@ ventoy2026 unattended create --drive E: --image /win11.iso --os win11 --user ana
 
 `ventoy2026 --help` muestra todas las opciones. En las instalaciones desatendidas puedes poner tu contraseña con `--password`. Si no, se genera una aleatoria y se muestra una sola vez: apúntala. En Linux, SSH queda activado salvo que añadas `--no-ssh`.
 
+> [!WARNING]
+> En Ubuntu, Debian y Fedora, la instalación desatendida puede borrar el disco del equipo sin preguntar. Con `--no-auto-partition`, el instalador pregunta antes cómo repartirlo.
+
 La contraseña se guarda en el pendrive, dentro de la plantilla: en Windows, Debian y Fedora, sin cifrar. Quien tenga el pendrive puede leerla, así que cámbiala después de instalar.
 
 <a id="es-pruebas"></a>
@@ -277,6 +280,9 @@ ventoy2026 unattended create --drive E: --image /win11.iso --os win11 --user ann
 ```
 
 `ventoy2026 --help` lists every option. For unattended installations, you can set your own password with `--password`. Otherwise, a random one is generated and shown only once: write it down. On Linux, SSH is enabled unless you add `--no-ssh`.
+
+> [!WARNING]
+> On Ubuntu, Debian and Fedora, the unattended installation can erase the disk of the computer without asking. With `--no-auto-partition`, the installer asks first how to partition it.
 
 The password is saved on the USB drive, inside the template: unencrypted for Windows, Debian and Fedora. Anyone who has the drive can read it, so change it after installing.
 

@@ -47,6 +47,11 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
                 ConsoleRenderer.WriteError(loc.T("drive.detection_failed", exception.Message));
                 ui.WaitForEnter();
             }
+            catch (Exception exception) when (exception is VentoyConfigurationException or UnauthorizedAccessException or (IOException and not EndOfStreamException))
+            {
+                ConsoleRenderer.WriteError(exception.Message);
+                ui.WaitForEnter();
+            }
         }
     }
 
@@ -1285,6 +1290,11 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
         if (result.GeneratedPassword is not null)
         {
             ConsoleRenderer.WriteWarning(loc.T("unattended.generated_password", result.GeneratedPassword));
+        }
+
+        if (result.Success && osFamily >= UnattendedOsFamily.UbuntuAutoinstall)
+        {
+            ConsoleRenderer.WriteWarning(loc.T("unattended.erases_disk"));
         }
 
         ui.WaitForEnter();

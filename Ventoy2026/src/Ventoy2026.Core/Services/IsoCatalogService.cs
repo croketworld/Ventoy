@@ -247,7 +247,7 @@ public sealed class IsoCatalogService : IIsoCatalogService
             entries.Add(entry);
         }
 
-        var mountPoint = ResolveMountRoot(request.Drive);
+        var mountPoint = VentoyDriveFiles.GetMountRoot(request.Drive);
         if (string.IsNullOrWhiteSpace(mountPoint) && !request.DryRun)
             return OperationResult.Fail(_loc.T("images.error.not_mounted", request.Drive.DriveLetterOrMount));
 
@@ -298,8 +298,19 @@ public sealed class IsoCatalogService : IIsoCatalogService
 
         progress?.Report(new OperationProgress(95, _loc.T("images.progress.updating_json")));
 
+        if (request.DryRun)
+        {
+            progress?.Report(new OperationProgress(100, _loc.T("progress.completed"), isCompleted: true));
+            return OperationResult.Ok($"[DRY-RUN] {_loc.T("catalog.completed", entries.Count, request.Drive.DriveLetterOrMount)}", "[dry-run] catalog download + /ventoy/ventoy.json");
+        }
+
         var menuConfig = await _imageManager.LoadBootMenuConfigAsync(request.Drive, ct);
-        var updatedOrder = menuConfig.ImageOrder
+
+        // Without a list, Ventoy shows every image: the new ones take their place among them.
+        var currentOrder = menuConfig.ImageOrder.Count > 0
+            ? menuConfig.ImageOrder
+            : [.. (await _imageManager.ListImagesAsync(request.Drive, ct)).Select(image => image.RelativePath)];
+        var updatedOrder = currentOrder
             .Where(p => !addedPaths.Contains(p, StringComparer.OrdinalIgnoreCase))
             .ToList();
 
@@ -325,25 +336,14 @@ public sealed class IsoCatalogService : IIsoCatalogService
             DefaultMenuMode = menuConfig.DefaultMenuMode
         };
 
-        var saveResult = await _imageManager.SaveBootMenuConfigAsync(request.Drive, updatedConfig, request.DryRun, ct);
+        var saveResult = await _imageManager.SaveBootMenuConfigAsync(request.Drive, updatedConfig, dryRun: false, ct);
         if (!saveResult.Success)
             return saveResult;
 
         progress?.Report(new OperationProgress(100, _loc.T("progress.completed"), isCompleted: true));
         return OperationResult.Ok(
             _loc.T("catalog.completed", entries.Count, request.Drive.DriveLetterOrMount),
-            request.DryRun ? "[dry-run] catalog download + /ventoy/ventoy.json" : "/ventoy/ventoy.json");
-    }
-
-    private static string? ResolveMountRoot(UsbDriveInfo drive)
-    {
-        if (!string.IsNullOrWhiteSpace(drive.DataPartitionMountPoint))
-            return drive.DataPartitionMountPoint;
-
-        if (drive.DriveLetterOrMount.Length == 2 && drive.DriveLetterOrMount[1] == ':')
-            return $"{drive.DriveLetterOrMount}\\";
-
-        return null;
+            "/ventoy/ventoy.json");
     }
 
     public Task<OperationResult> InstallBundledItRepairIsoAsync(

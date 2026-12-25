@@ -31,6 +31,10 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
         {
             return Fail(cmd, orchestrator.Localization.T("drive.detection_failed", exception.Message), DrivesNotRead);
         }
+        catch (Exception exception) when (exception is VentoyConfigurationException or IOException or UnauthorizedAccessException)
+        {
+            return Fail(cmd, exception.Message, 1);
+        }
     }
 
     private static int Fail(ParsedCommand cmd, string message, int exitCode)
@@ -592,6 +596,11 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
             if (result.GeneratedPassword is not null)
             {
                 ConsoleRenderer.WriteWarning(loc.T("unattended.generated_password", result.GeneratedPassword));
+            }
+
+            if (profile.AutoPartitionDisk && profile.OsFamily >= UnattendedOsFamily.UbuntuAutoinstall)
+            {
+                ConsoleRenderer.WriteWarning(loc.T("unattended.erases_disk"));
             }
         }
         else

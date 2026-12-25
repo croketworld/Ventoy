@@ -77,7 +77,7 @@ public sealed partial class MainForm
             return;
         }
 
-        var images = await _cli.ListImagesAsync(drive.DriveLetterOrMount, CurrentLocaleCode, SetLastCommand);
+        var images = await ReadOrWarnAsync(_cli.ListImagesAsync(drive.DriveLetterOrMount, CurrentLocaleCode, SetLastCommand));
         _unattendedDriveImages = [.. images];
 
         foreach (var img in _unattendedDriveImages)
@@ -89,7 +89,7 @@ public sealed partial class MainForm
             _cmbUnattendedIso.SelectedIndex = 0;
         }
 
-        var assignments = await _cli.ListUnattendedAsync(drive.DriveLetterOrMount, CurrentLocaleCode, SetLastCommand);
+        var assignments = await ReadOrWarnAsync(_cli.ListUnattendedAsync(drive.DriveLetterOrMount, CurrentLocaleCode, SetLastCommand));
         _currentAssignments = [.. assignments];
 
         foreach (var entry in _currentAssignments)

@@ -130,14 +130,16 @@ public sealed class UnattendedPasswordTests : IDisposable
 
     private static void AssertTemplateUses(string template, UnattendedOsFamily family, string password)
     {
-        if (family != UnattendedOsFamily.UbuntuAutoinstall)
+        if (family is not (UnattendedOsFamily.UbuntuAutoinstall or UnattendedOsFamily.FedoraKickstart))
         {
             Assert.Contains(password, template, StringComparison.Ordinal);
             return;
         }
 
         Assert.DoesNotContain(password, template, StringComparison.Ordinal);
-        var hash = template.Split('\n').Single(l => l.Contains("password: ", StringComparison.Ordinal)).Split('"')[1];
+        var hash = family == UnattendedOsFamily.FedoraKickstart
+            ? template.Split("--password=")[1].Split(' ')[0]
+            : template.Split('\n').Single(l => l.Contains("password: ", StringComparison.Ordinal)).Split('"')[1];
         Assert.Equal(hash, UnattendedPassword.HashForLinux(password, hash.Split('$')[2]));
     }
 

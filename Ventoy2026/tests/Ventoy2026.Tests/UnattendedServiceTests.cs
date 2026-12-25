@@ -99,7 +99,7 @@ public sealed class UnattendedServiceTests : IDisposable
     [Theory]
     [InlineData(UnattendedOsFamily.UbuntuAutoinstall, "#cloud-config", "install-server: true")]
     [InlineData(UnattendedOsFamily.DebianPreseed, "d-i debian-installer/locale", "ssh-server")]
-    [InlineData(UnattendedOsFamily.FedoraKickstart, "clearpart --all --initlabel", "openssh-server")]
+    [InlineData(UnattendedOsFamily.FedoraKickstart, "clearpart --all --initlabel --drives=$disks", "openssh-server")]
     public void GenerateScriptContent_LinuxFamilies_EmitValidTemplates(
         UnattendedOsFamily family,
         string expectedHeader,

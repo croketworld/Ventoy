@@ -58,7 +58,7 @@ public sealed partial class MainForm
             return;
         }
 
-        var images = await _cli.ListImagesAsync(drive.DriveLetterOrMount, CurrentLocaleCode, SetLastCommand);
+        var images = await ReadOrWarnAsync(_cli.ListImagesAsync(drive.DriveLetterOrMount, CurrentLocaleCode, SetLastCommand));
         _currentImages = [.. images];
         _selectedDefaultImagePath = _currentImages.FirstOrDefault(i => i.IsDefault)?.RelativePath;
         RenderImagesList();

@@ -65,14 +65,7 @@ public sealed partial class MainForm : Form
     private async Task RefreshDrivesAndTabsAsync()
     {
         _allDrives = [];
-        try
-        {
-            _allDrives = [.. await _cli.ListDrivesAsync(installedOnly: false, CurrentLocaleCode, SetLastCommand)];
-        }
-        catch (DriveDetectionException exception)
-        {
-            MessageBox.Show(this, exception.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
+        _allDrives = [.. await ReadOrWarnAsync(_cli.ListDrivesAsync(installedOnly: false, CurrentLocaleCode, SetLastCommand))];
 
         BindInstallDrives();
         BindUpdateDrives();
@@ -83,6 +76,20 @@ public sealed partial class MainForm : Form
         await LoadSelectedImagesDriveAsync();
         await LoadUnattendedDriveStateAsync();
         await LoadCatalogItemsAsync();
+    }
+
+    /// <summary>Waits for a list. If it cannot be read, it says why.</summary>
+    private async Task<IReadOnlyList<T>> ReadOrWarnAsync<T>(Task<IReadOnlyList<T>> reading)
+    {
+        try
+        {
+            return await reading;
+        }
+        catch (VentoyConfigurationException exception)
+        {
+            MessageBox.Show(this, exception.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return [];
+        }
     }
 
     /// <inheritdoc />

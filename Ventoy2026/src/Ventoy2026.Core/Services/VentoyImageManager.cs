@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Ventoy2026.Core.Localization;
 using Ventoy2026.Core.Models;
@@ -16,11 +15,6 @@ namespace Ventoy2026.Core.Services;
 public sealed class VentoyImageManager(LocalizationService localization) : IVentoyImageManager
 {
     private const int CopyBufferSize = 4 * 1024 * 1024; // 4 MiB streaming buffer
-
-    private static readonly JsonSerializerOptions PrettyJsonOptions = new()
-    {
-        WriteIndented = true
-    };
 
     private static readonly HashSet<string> SkippedDirectories = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -37,10 +31,10 @@ public sealed class VentoyImageManager(LocalizationService localization) : IVent
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(drive);
-        var mountRoot = ResolveMountRoot(drive);
+        var mountRoot = VentoyDriveFiles.GetMountRoot(drive);
         if (mountRoot is null || !Directory.Exists(mountRoot))
         {
-            return [];
+            throw new VentoyConfigurationException(localization.T("images.error.not_mounted", drive.DriveLetterOrMount));
         }
 
         var config = await LoadBootMenuConfigAsync(drive, cancellationToken);
@@ -124,11 +118,6 @@ public sealed class VentoyImageManager(LocalizationService localization) : IVent
             ? VentoyImageFormats.NormalizeVentoyPath(fileName)
             : VentoyImageFormats.NormalizeVentoyPath($"{sanitizedSubFolder}/{fileName}");
 
-        if (dryRun)
-        {
-            return await SimulateCopyAsync(drive, fileName, relativePath, menuAlias, progress, cancellationToken);
-        }
-
         if (!File.Exists(cleanSource))
         {
             return new OperationResult
@@ -139,7 +128,7 @@ public sealed class VentoyImageManager(LocalizationService localization) : IVent
             };
         }
 
-        var mountRoot = ResolveMountRoot(drive);
+        var mountRoot = VentoyDriveFiles.GetMountRoot(drive);
         if (mountRoot is null || !Directory.Exists(mountRoot))
         {
             return new OperationResult
@@ -150,6 +139,14 @@ public sealed class VentoyImageManager(LocalizationService localization) : IVent
             };
         }
 
+        if (dryRun)
+        {
+            progress?.Report(new OperationProgress(100, localization.T("progress.completed"), isCompleted: true));
+            return OperationResult.Ok($"[DRY-RUN] {localization.T("images.add.success", relativePath, drive.DriveLetterOrMount)}");
+        }
+
+        // The configuration is read before the copy: if it is broken, it is better to know it now.
+        var config = await LoadBootMenuConfigAsync(drive, cancellationToken);
         var sourceInfo = new FileInfo(cleanSource);
         DriveInfo? driveInfo = null;
         try { driveInfo = new DriveInfo(mountRoot); }
@@ -180,9 +177,8 @@ public sealed class VentoyImageManager(LocalizationService localization) : IVent
             ? mountRoot
             : Path.Combine(mountRoot, sanitizedSubFolder.Replace('/', Path.DirectorySeparatorChar));
 
-        var destinationPath = Path.GetFullPath(Path.Combine(targetDir, fileName));
-        var normalizedMountRoot = Path.GetFullPath(mountRoot);
-        if (!destinationPath.StartsWith(normalizedMountRoot, StringComparison.OrdinalIgnoreCase))
+        var destinationPath = VentoyDriveFiles.Resolve(mountRoot, relativePath);
+        if (destinationPath is null)
         {
             return new OperationResult
             {
@@ -202,7 +198,7 @@ public sealed class VentoyImageManager(LocalizationService localization) : IVent
 
         try
         {
-            await CopyImageStreamAsync(cleanSource, destinationPath, fileName, sourceInfo.Length, progress, cancellationToken);
+            await CopyImageAsync(cleanSource, destinationPath, fileName, sourceInfo.Length, progress, cancellationToken);
         }
         catch (IOException ex)
         {
@@ -219,8 +215,8 @@ public sealed class VentoyImageManager(LocalizationService localization) : IVent
             Stage = localization.T("images.progress.updating_json")
         });
 
-        var config = await LoadBootMenuConfigAsync(drive, cancellationToken);
-        if (!config.ImageOrder.Any(p => string.Equals(VentoyImageFormats.NormalizeVentoyPath(p), relativePath, StringComparison.OrdinalIgnoreCase)))
+        // Without a list, Ventoy shows every image. A list with only this one would hide the rest.
+        if (config.ImageOrder.Count > 0 && !config.ImageOrder.Any(p => string.Equals(VentoyImageFormats.NormalizeVentoyPath(p), relativePath, StringComparison.OrdinalIgnoreCase)))
         {
             config.ImageOrder.Add(relativePath);
         }
@@ -230,7 +226,11 @@ public sealed class VentoyImageManager(LocalizationService localization) : IVent
             config.Aliases[relativePath] = menuAlias.Trim();
         }
 
-        await SaveBootMenuConfigAsync(drive, config, dryRun: false, cancellationToken);
+        var saved = await SaveBootMenuConfigAsync(drive, config, dryRun: false, cancellationToken);
+        if (!saved.Success)
+        {
+            return saved;
+        }
 
         progress?.Report(new OperationProgress
         {
@@ -245,6 +245,27 @@ public sealed class VentoyImageManager(LocalizationService localization) : IVent
             ExitCode = 0,
             Message = localization.T("images.add.success", relativePath, drive.DriveLetterOrMount)
         };
+    }
+
+    /// <summary>Copies under another name and renames at the end, so that half an image never looks bootable.</summary>
+    private async Task CopyImageAsync(
+        string cleanSource,
+        string destinationPath,
+        string fileName,
+        long sourceLength,
+        IProgress<OperationProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        var partialPath = destinationPath + ".part";
+        try
+        {
+            await CopyImageStreamAsync(cleanSource, partialPath, fileName, sourceLength, progress, cancellationToken);
+            File.Move(partialPath, destinationPath, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(partialPath);
+        }
     }
 
     private async Task CopyImageStreamAsync(
@@ -313,6 +334,11 @@ public sealed class VentoyImageManager(LocalizationService localization) : IVent
     {
         ArgumentNullException.ThrowIfNull(drive);
         var normPath = VentoyImageFormats.NormalizeVentoyPath(relativeImagePath);
+        if (!VentoyImageFormats.IsSupported(normPath))
+        {
+            return OperationResult.Fail(localization.T("images.error.unsupported_ext", string.Join(", ", VentoyImageFormats.SupportedExtensions)));
+        }
+
         if (dryRun)
         {
             return new OperationResult
@@ -323,7 +349,7 @@ public sealed class VentoyImageManager(LocalizationService localization) : IVent
             };
         }
 
-        var mountRoot = ResolveMountRoot(drive);
+        var mountRoot = VentoyDriveFiles.GetMountRoot(drive);
         if (mountRoot is null || !Directory.Exists(mountRoot))
         {
             return new OperationResult
@@ -334,11 +360,8 @@ public sealed class VentoyImageManager(LocalizationService localization) : IVent
             };
         }
 
-        var relOsPath = normPath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
-        var fullPath = Path.GetFullPath(Path.Combine(mountRoot, relOsPath));
-        var normalizedMountRoot = Path.GetFullPath(mountRoot);
-
-        if (!fullPath.StartsWith(normalizedMountRoot, StringComparison.OrdinalIgnoreCase))
+        var fullPath = VentoyDriveFiles.Resolve(mountRoot, normPath);
+        if (fullPath is null)
         {
             return new OperationResult
             {
@@ -358,9 +381,8 @@ public sealed class VentoyImageManager(LocalizationService localization) : IVent
             };
         }
 
-        File.Delete(fullPath);
-
         var config = await LoadBootMenuConfigAsync(drive, cancellationToken);
+        File.Delete(fullPath);
         for (int i = config.ImageOrder.Count - 1; i >= 0; i--)
         {
             if (string.Equals(VentoyImageFormats.NormalizeVentoyPath(config.ImageOrder[i]), normPath, StringComparison.OrdinalIgnoreCase))
@@ -375,14 +397,8 @@ public sealed class VentoyImageManager(LocalizationService localization) : IVent
             config.DefaultImage = null;
         }
 
-        await SaveBootMenuConfigAsync(drive, config, dryRun: false, cancellationToken);
-
-        return new OperationResult
-        {
-            Success = true,
-            ExitCode = 0,
-            Message = localization.T("images.remove.success", normPath)
-        };
+        var saved = await SaveBootMenuConfigAsync(drive, config, dryRun: false, cancellationToken);
+        return saved.Success ? OperationResult.Ok(localization.T("images.remove.success", normPath)) : saved;
     }
 
     public async Task<VentoyBootMenuConfig> LoadBootMenuConfigAsync(
@@ -390,49 +406,18 @@ public sealed class VentoyImageManager(LocalizationService localization) : IVent
         CancellationToken cancellationToken = default)
     {
         var config = new VentoyBootMenuConfig();
-        var jsonPath = GetVentoyJsonPath(drive);
-        if (jsonPath is null || !File.Exists(jsonPath))
+        if (VentoyDriveFiles.GetJsonPath(drive) is not { } jsonPath)
         {
             return config;
         }
 
-        string raw;
-        try { raw = await File.ReadAllTextAsync(jsonPath, cancellationToken); }
-        catch (IOException) { return config; }
-        catch (UnauthorizedAccessException) { return config; }
-
-        JsonNode? parsed;
-        try { parsed = JsonNode.Parse(raw); }
-        catch (JsonException) { return config; }
-
-        var root = parsed?.AsObject();
-        if (root is null) return config;
-
-        if (root["image_list"] is JsonArray imageList)
+        var root = await VentoyDriveFiles.ReadAsync(jsonPath, localization, cancellationToken);
+        config.ImageOrder = ReadPaths(root["image_list"]);
+        foreach (var entry in root["menu_alias"] as JsonArray ?? [])
         {
-            foreach (var item in imageList)
+            if (entry is JsonObject obj && VentoyDriveFiles.GetText(obj["image"]) is { } image && VentoyDriveFiles.GetText(obj["alias"]) is { } alias)
             {
-                var val = item?.GetValue<string>();
-                if (!string.IsNullOrWhiteSpace(val))
-                {
-                    config.ImageOrder.Add(VentoyImageFormats.NormalizeVentoyPath(val));
-                }
-            }
-        }
-
-        if (root["menu_alias"] is JsonArray aliasList)
-        {
-            foreach (var entry in aliasList)
-            {
-                if (entry is JsonObject obj)
-                {
-                    var img = obj["image"]?.GetValue<string>();
-                    var alias = obj["alias"]?.GetValue<string>();
-                    if (!string.IsNullOrWhiteSpace(img) && !string.IsNullOrWhiteSpace(alias))
-                    {
-                        config.Aliases[VentoyImageFormats.NormalizeVentoyPath(img)] = alias.Trim();
-                    }
-                }
+                config.Aliases[VentoyImageFormats.NormalizeVentoyPath(image)] = alias.Trim();
             }
         }
 
@@ -483,38 +468,18 @@ public sealed class VentoyImageManager(LocalizationService localization) : IVent
             };
         }
 
-        var jsonPath = GetVentoyJsonPath(drive);
-        if (jsonPath is null)
+        if (VentoyDriveFiles.GetMountRoot(drive) is not { } mountRoot || !Directory.Exists(mountRoot))
         {
-            return new OperationResult
-            {
-                Success = false,
-                ExitCode = 3,
-                Message = localization.T("images.error.not_mounted", drive.DriveLetterOrMount)
-            };
+            return OperationResult.Fail(localization.T("images.error.not_mounted", drive.DriveLetterOrMount), 3);
         }
 
-        JsonObject root = new();
-        if (File.Exists(jsonPath))
-        {
-            string? existing = null;
-            try { existing = await File.ReadAllTextAsync(jsonPath, cancellationToken); }
-            catch (IOException) { existing = null; }
-
-            if (existing is not null)
-            {
-                JsonNode? parsed = null;
-                try { parsed = JsonNode.Parse(existing); }
-                catch (JsonException) { parsed = null; }
-                root = parsed?.AsObject() ?? new JsonObject();
-            }
-        }
-
-        ApplyConfigToJsonObject(root, config);
-
-        var ventoyDir = Path.GetDirectoryName(jsonPath)!;
-        Directory.CreateDirectory(ventoyDir);
-        await File.WriteAllTextAsync(jsonPath, root.ToJsonString(PrettyJsonOptions), cancellationToken);
+        var jsonPath = VentoyDriveFiles.GetJsonPath(drive)!;
+        var root = await VentoyDriveFiles.ReadAsync(jsonPath, localization, cancellationToken);
+        var onDrive = new List<(string RelativePath, FileInfo Info)>();
+        await Task.Run(() => ScanDirectory(mountRoot, mountRoot, onDrive, cancellationToken), cancellationToken);
+        var order = CompleteOrder(root, config.ImageOrder, [.. onDrive.Select(item => item.RelativePath).Order(StringComparer.OrdinalIgnoreCase)]);
+        ApplyConfigToJsonObject(root, config, order);
+        await VentoyDriveFiles.WriteAsync(jsonPath, root, cancellationToken);
 
         return new OperationResult
         {
@@ -528,11 +493,44 @@ public sealed class VentoyImageManager(LocalizationService localization) : IVent
     {
         ArgumentNullException.ThrowIfNull(config);
         var root = new JsonObject();
-        ApplyConfigToJsonObject(root, config);
-        return root.ToJsonString(PrettyJsonOptions);
+        ApplyConfigToJsonObject(root, config, [.. config.ImageOrder]);
+        return VentoyDriveFiles.Serialize(root);
     }
 
-    private static void ApplyConfigToJsonObject(JsonObject root, VentoyBootMenuConfig config)
+    /// <summary>
+    /// Ventoy only shows what is in image_list. The images that were visible and are not in the new order go at the end,
+    /// instead of disappearing from the boot menu.
+    /// </summary>
+    private static List<string> CompleteOrder(JsonObject root, IList<string> order, List<string> onDrive)
+    {
+        if (order.Count == 0)
+        {
+            return [];
+        }
+
+        var realNames = onDrive.DistinctBy(path => path, StringComparer.OrdinalIgnoreCase).ToDictionary(path => path, StringComparer.OrdinalIgnoreCase);
+        var hidden = ReadPaths(root["image_blacklist"]);
+        var visible = root["image_list"] is JsonArray listed ? ReadPaths(listed) : onDrive.Except(hidden, StringComparer.OrdinalIgnoreCase);
+        return [.. order
+            .Select(VentoyImageFormats.NormalizeVentoyPath)
+            .Concat(visible.Where(realNames.ContainsKey))
+            .Select(path => realNames.GetValueOrDefault(path, path))
+            .Distinct(StringComparer.OrdinalIgnoreCase)];
+    }
+
+    private static List<string> ReadPaths(JsonNode? node) =>
+        [.. (node as JsonArray ?? []).Select(VentoyDriveFiles.GetText).OfType<string>().Select(VentoyImageFormats.NormalizeVentoyPath)];
+
+    /// <summary>The boot menu does not understand escaped characters, so an alias cannot have them.</summary>
+    private static string CleanAlias(string alias) =>
+        string.Concat(alias.Trim().Select(letter => letter switch
+        {
+            '"' => '\'',
+            '\\' => '/',
+            _ => char.IsControl(letter) ? ' ' : letter
+        }));
+
+    private static void ApplyConfigToJsonObject(JsonObject root, VentoyBootMenuConfig config, List<string> order)
     {
         // 1. Update control array while preserving user-defined keys
         var preservedControls = new List<JsonObject>();
@@ -547,13 +545,20 @@ public sealed class VentoyImageManager(LocalizationService localization) : IVent
         {
             foreach (var item in existingControl)
             {
-                if (item is JsonObject obj && obj.Count > 0)
+                if (item is not JsonObject obj)
                 {
-                    var key = obj.First().Key;
-                    if (!managedKeys.Contains(key))
-                    {
-                        preservedControls.Add((JsonObject)obj.DeepClone());
-                    }
+                    continue;
+                }
+
+                var others = (JsonObject)obj.DeepClone();
+                foreach (var key in obj.Select(pair => pair.Key).Where(managedKeys.Contains))
+                {
+                    others.Remove(key);
+                }
+
+                if (others.Count > 0)
+                {
+                    preservedControls.Add(others);
                 }
             }
         }
@@ -587,19 +592,12 @@ public sealed class VentoyImageManager(LocalizationService localization) : IVent
         root["control"] = newControl;
 
         // 2. Write explicit boot load order in Ventoy's official image_list array
-        if (config.ImageOrder.Count > 0)
+        if (order.Count > 0)
         {
-            var imageArray = new JsonArray();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var path in config.ImageOrder)
-            {
-                var norm = VentoyImageFormats.NormalizeVentoyPath(path);
-                if (seen.Add(norm))
-                {
-                    imageArray.Add(norm);
-                }
-            }
-            root["image_list"] = imageArray;
+            root["image_list"] = new JsonArray([.. order.Select(path => JsonValue.Create(path))]);
+
+            // Ventoy only keeps one of the two lists.
+            root.Remove("image_blacklist");
         }
         else
         {
@@ -607,60 +605,25 @@ public sealed class VentoyImageManager(LocalizationService localization) : IVent
         }
 
         // 3. Write friendly menu_alias entries
-        var nonEmptyAliases = config.Aliases
-            .Where(kv => !string.IsNullOrWhiteSpace(kv.Value))
-            .ToList();
-
-        if (nonEmptyAliases.Count > 0)
+        // The aliases of folders are not managed here, but they are kept.
+        var aliases = new JsonArray([.. (root["menu_alias"] as JsonArray ?? [])
+            .Where(entry => entry is JsonObject other && !other.ContainsKey("image"))
+            .Select(entry => entry!.DeepClone())]);
+        foreach (var (image, alias) in config.Aliases.Where(pair => !string.IsNullOrWhiteSpace(pair.Value)))
         {
-            var aliasArray = new JsonArray();
-            foreach (var (imagePath, aliasText) in nonEmptyAliases)
+            aliases.Add(new JsonObject
             {
-                aliasArray.Add(new JsonObject
-                {
-                    ["image"] = VentoyImageFormats.NormalizeVentoyPath(imagePath),
-                    ["alias"] = aliasText.Trim()
-                });
-            }
-            root["menu_alias"] = aliasArray;
-        }
-        else
-        {
-            root.Remove("menu_alias");
-        }
-    }
-
-    private async Task<OperationResult> SimulateCopyAsync(
-        UsbDriveInfo drive,
-        string fileName,
-        string relativePath,
-        string? alias,
-        IProgress<OperationProgress>? progress,
-        CancellationToken ct)
-    {
-        int[] checkpoints = [10, 28, 47, 65, 84, 96, 100];
-        foreach (var pct in checkpoints)
-        {
-            progress?.Report(new OperationProgress
-            {
-                Percentage = pct,
-                Stage = pct < 100
-                    ? localization.T("images.progress.copying", fileName, "148.5 MB/s")
-                    : localization.T("progress.completed"),
-                IsCompleted = pct == 100
+                ["image"] = VentoyImageFormats.NormalizeVentoyPath(image),
+                ["alias"] = CleanAlias(alias)
             });
-            await Task.Delay(180, ct);
         }
 
-        var aliasSuffix = string.IsNullOrWhiteSpace(alias) ? string.Empty : $" (alias: {alias})";
-        return new OperationResult
+        root.Remove("menu_alias");
+        if (aliases.Count > 0)
         {
-            Success = true,
-            ExitCode = 0,
-            Message = $"[DRY-RUN] {localization.T("images.add.success", relativePath + aliasSuffix, drive.DriveLetterOrMount)}"
-        };
+            root["menu_alias"] = aliases;
+        }
     }
-
     private static void ScanDirectory(
         string rootDir,
         string currentDir,
@@ -695,27 +658,6 @@ public sealed class VentoyImageManager(LocalizationService localization) : IVent
             }
             ScanDirectory(rootDir, dir, results, ct);
         }
-    }
-
-    private static string? ResolveMountRoot(UsbDriveInfo drive)
-    {
-        if (!string.IsNullOrWhiteSpace(drive.DataPartitionMountPoint))
-        {
-            return drive.DataPartitionMountPoint;
-        }
-
-        if (drive.DriveLetterOrMount.Length == 2 && drive.DriveLetterOrMount[1] == ':')
-        {
-            return $"{drive.DriveLetterOrMount}\\";
-        }
-
-        return null;
-    }
-
-    private static string? GetVentoyJsonPath(UsbDriveInfo drive)
-    {
-        var root = ResolveMountRoot(drive);
-        return root is null ? null : Path.Combine(root, "ventoy", "ventoy.json");
     }
 
     [SuppressMessage("Globalization", "CA1308:Normalize strings to uppercase", Justification = "BootImageInfo.Extension is documented lowercase (e.g. .iso) for UI and Ventoy conventions.")]

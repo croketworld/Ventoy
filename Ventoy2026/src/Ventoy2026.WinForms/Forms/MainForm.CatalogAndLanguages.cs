@@ -46,7 +46,7 @@ public sealed partial class MainForm
             ? null
             : _cmbCatalogCategory.SelectedItem?.ToString();
 
-        var items = await _cli.ListCatalogAsync(category, CurrentLocaleCode, SetLastCommand);
+        var items = await ReadOrWarnAsync(_cli.ListCatalogAsync(category, CurrentLocaleCode, SetLastCommand));
         _catalogEntries = [.. items];
 
         _clbCatalogIsos.Items.Clear();

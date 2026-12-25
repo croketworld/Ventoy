@@ -15,7 +15,8 @@ public static class VentoyImageFormats
         ".img",
         ".vhd",
         ".vhdx",
-        ".efi"
+        ".efi",
+        ".vtoy"
     ];
 
     public static bool IsSupported(string filePath)

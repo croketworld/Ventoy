@@ -1,6 +1,5 @@
 using System.Security;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Ventoy2026.Core.Localization;
 using Ventoy2026.Core.Models;
@@ -14,11 +13,6 @@ namespace Ventoy2026.Core.Services;
 /// </summary>
 public sealed class UnattendedService(LocalizationService localization) : IUnattendedService
 {
-    private static readonly JsonSerializerOptions PrettyJsonOptions = new()
-    {
-        WriteIndented = true
-    };
-
     public string GenerateScriptContent(UnattendedProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
@@ -42,58 +36,26 @@ public sealed class UnattendedService(LocalizationService localization) : IUnatt
         UsbDriveInfo drive,
         CancellationToken cancellationToken = default)
     {
-        var jsonPath = GetVentoyJsonPath(drive);
-        if (jsonPath is null || !File.Exists(jsonPath))
+        if (VentoyDriveFiles.GetMountRoot(drive) is not { } mountRoot || !Directory.Exists(mountRoot))
         {
-            return [];
+            throw new VentoyConfigurationException(localization.T("images.error.not_mounted", drive.DriveLetterOrMount));
         }
 
-        string raw;
-        try { raw = await File.ReadAllTextAsync(jsonPath, cancellationToken); }
-        catch (IOException) { return []; }
-        catch (UnauthorizedAccessException) { return []; }
-
-        JsonNode? parsed;
-        try { parsed = JsonNode.Parse(raw); }
-        catch (JsonException) { return []; }
-
-        var root = parsed?.AsObject();
-        if (root?["auto_install"] is not JsonArray array)
-        {
-            return [];
-        }
-
+        var root = await VentoyDriveFiles.ReadAsync(VentoyDriveFiles.GetJsonPath(drive)!, localization, cancellationToken);
         var list = new List<UnattendedAssignment>();
-        foreach (var item in array)
+        foreach (var item in (root["auto_install"] as JsonArray ?? []).OfType<JsonObject>())
         {
-            if (item is not JsonObject obj) continue;
-            var img = obj["image"]?.GetValue<string>();
-            if (string.IsNullOrWhiteSpace(img)) continue;
-
-            var templates = new List<string>();
-            var tplNode = obj["template"];
-            if (tplNode is JsonArray tplArr)
+            if (VentoyDriveFiles.GetText(item["image"]) is not { } image)
             {
-                foreach (var t in tplArr)
-                {
-                    var val = t?.GetValue<string>();
-                    if (!string.IsNullOrWhiteSpace(val)) templates.Add(VentoyImageFormats.NormalizeVentoyPath(val));
-                }
+                continue;
             }
-            else if (tplNode is JsonValue tplVal && tplVal.TryGetValue<string>(out var singleTpl) && !string.IsNullOrWhiteSpace(singleTpl))
-            {
-                templates.Add(VentoyImageFormats.NormalizeVentoyPath(singleTpl));
-            }
-
-            var autoSel = obj["autosel"]?.GetValue<int?>() ?? 1;
-            var timeout = obj["timeout"]?.GetValue<int?>() ?? 10;
 
             list.Add(new UnattendedAssignment
             {
-                Image = VentoyImageFormats.NormalizeVentoyPath(img),
-                Templates = templates,
-                AutoSel = autoSel,
-                Timeout = timeout
+                Image = VentoyImageFormats.NormalizeVentoyPath(image),
+                Templates = ReadTemplates(item),
+                AutoSel = VentoyDriveFiles.GetNumber(item["autosel"]) ?? 1,
+                Timeout = VentoyDriveFiles.GetNumber(item["timeout"]) ?? 10
             });
         }
 
@@ -125,6 +87,11 @@ public sealed class UnattendedService(LocalizationService localization) : IUnatt
             };
         }
 
+        if (UnattendedRules.FindProblem(profile) is { } problem)
+        {
+            return OperationResult.Fail(localization.T(problem));
+        }
+
         var normImage = VentoyImageFormats.NormalizeVentoyPath(profile.TargetImagePath);
         var scriptFileName = profile.GetDefaultScriptFileName();
         var scriptRelativePath = VentoyImageFormats.NormalizeVentoyPath($"/ventoy/scripts/{scriptFileName}");
@@ -140,7 +107,7 @@ public sealed class UnattendedService(LocalizationService localization) : IUnatt
             };
         }
 
-        var mountRoot = ResolveMountRoot(drive);
+        var mountRoot = VentoyDriveFiles.GetMountRoot(drive);
         if (mountRoot is null || !Directory.Exists(mountRoot))
         {
             return new OperationResult
@@ -165,25 +132,11 @@ public sealed class UnattendedService(LocalizationService localization) : IUnatt
             };
         }
 
+        // The configuration is read before writing the script: if it is broken, nothing is left halfway.
+        var jsonPath = VentoyDriveFiles.GetJsonPath(drive)!;
+        var root = await VentoyDriveFiles.ReadAsync(jsonPath, localization, cancellationToken);
         Directory.CreateDirectory(scriptsDir);
         await File.WriteAllTextAsync(scriptDiskPath, scriptContent, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), cancellationToken);
-
-        var jsonPath = Path.Combine(mountRoot, "ventoy", "ventoy.json");
-        JsonObject root = new();
-        if (File.Exists(jsonPath))
-        {
-            string? existingJson = null;
-            try { existingJson = await File.ReadAllTextAsync(jsonPath, cancellationToken); }
-            catch (IOException) { existingJson = null; }
-
-            if (existingJson is not null)
-            {
-                JsonNode? parsed = null;
-                try { parsed = JsonNode.Parse(existingJson); }
-                catch (JsonException) { parsed = null; }
-                root = parsed?.AsObject() ?? new JsonObject();
-            }
-        }
 
         var autoInstallArr = root["auto_install"] as JsonArray ?? new JsonArray();
 
@@ -192,7 +145,7 @@ public sealed class UnattendedService(LocalizationService localization) : IUnatt
         {
             if (autoInstallArr[i] is JsonObject existing &&
                 string.Equals(
-                    VentoyImageFormats.NormalizeVentoyPath(existing["image"]?.GetValue<string>() ?? string.Empty),
+                    VentoyImageFormats.NormalizeVentoyPath(VentoyDriveFiles.GetText(existing["image"]) ?? string.Empty),
                     normImage,
                     StringComparison.OrdinalIgnoreCase))
             {
@@ -209,7 +162,7 @@ public sealed class UnattendedService(LocalizationService localization) : IUnatt
         });
 
         root["auto_install"] = autoInstallArr;
-        await File.WriteAllTextAsync(jsonPath, root.ToJsonString(PrettyJsonOptions), cancellationToken);
+        await VentoyDriveFiles.WriteAsync(jsonPath, root, cancellationToken);
 
         return new OperationResult
         {
@@ -239,8 +192,8 @@ public sealed class UnattendedService(LocalizationService localization) : IUnatt
             };
         }
 
-        var mountRoot = ResolveMountRoot(drive);
-        var jsonPath = GetVentoyJsonPath(drive);
+        var mountRoot = VentoyDriveFiles.GetMountRoot(drive);
+        var jsonPath = VentoyDriveFiles.GetJsonPath(drive);
         if (mountRoot is null || jsonPath is null || !File.Exists(jsonPath))
         {
             return new OperationResult
@@ -251,8 +204,8 @@ public sealed class UnattendedService(LocalizationService localization) : IUnatt
             };
         }
 
-        var root = JsonNode.Parse(await File.ReadAllTextAsync(jsonPath, cancellationToken))?.AsObject();
-        if (root?["auto_install"] is not JsonArray arr)
+        var root = await VentoyDriveFiles.ReadAsync(jsonPath, localization, cancellationToken);
+        if (root["auto_install"] is not JsonArray arr)
         {
             return new OperationResult
             {
@@ -269,22 +222,11 @@ public sealed class UnattendedService(LocalizationService localization) : IUnatt
         {
             if (arr[i] is JsonObject obj &&
                 string.Equals(
-                    VentoyImageFormats.NormalizeVentoyPath(obj["image"]?.GetValue<string>() ?? string.Empty),
+                    VentoyImageFormats.NormalizeVentoyPath(VentoyDriveFiles.GetText(obj["image"]) ?? string.Empty),
                     normImage,
                     StringComparison.OrdinalIgnoreCase))
             {
-                if (obj["template"] is JsonArray tplArr)
-                {
-                    foreach (var t in tplArr)
-                    {
-                        var val = t?.GetValue<string>();
-                        if (!string.IsNullOrWhiteSpace(val)) scriptsToDelete.Add(val);
-                    }
-                }
-                else if (obj["template"] is JsonValue tplVal && tplVal.TryGetValue<string>(out var s))
-                {
-                    scriptsToDelete.Add(s);
-                }
+                scriptsToDelete.AddRange(ReadTemplates(obj));
 
                 arr.RemoveAt(i);
                 removed = true;
@@ -306,18 +248,17 @@ public sealed class UnattendedService(LocalizationService localization) : IUnatt
             root.Remove("auto_install");
         }
 
-        await File.WriteAllTextAsync(jsonPath, root.ToJsonString(PrettyJsonOptions), cancellationToken);
+        await VentoyDriveFiles.WriteAsync(jsonPath, root, cancellationToken);
 
         if (deleteScriptFile)
         {
-            var normalizedMount = Path.GetFullPath(mountRoot);
-            foreach (var rel in scriptsToDelete)
+            // Only what this program wrote and no other image uses.
+            var stillUsed = arr.OfType<JsonObject>().SelectMany(ReadTemplates).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var script in scriptsToDelete.Where(path => path.StartsWith("/ventoy/scripts/", StringComparison.OrdinalIgnoreCase) && !stillUsed.Contains(path)))
             {
-                var relOs = VentoyImageFormats.NormalizeVentoyPath(rel).TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
-                var diskPath = Path.GetFullPath(Path.Combine(mountRoot, relOs));
-                if (diskPath.StartsWith(normalizedMount, StringComparison.OrdinalIgnoreCase) && File.Exists(diskPath))
+                if (VentoyDriveFiles.Resolve(Path.Combine(mountRoot, "ventoy", "scripts"), script["/ventoy/scripts/".Length..]) is { } path)
                 {
-                    File.Delete(diskPath);
+                    File.Delete(path);
                 }
             }
         }
@@ -333,10 +274,11 @@ public sealed class UnattendedService(LocalizationService localization) : IUnatt
     private static string BuildWindowsAutounattendXml(UnattendedProfile p, bool isWin11)
     {
         var locale = XmlEsc(p.Locale);
+        var keyboard = XmlEsc(UnattendedRules.GetWindowsKeyboard(p));
         var host = XmlEsc(p.ComputerName);
         var user = XmlEsc(p.Username);
         var pass = XmlEsc(p.Password);
-        var tz = XmlEsc(p.TimeZone);
+        var tz = XmlEsc(UnattendedRules.GetWindowsTimeZone(p));
         var keyBlock = string.IsNullOrWhiteSpace(p.ProductKey)
             ? "        <WillShowUI>OnError</WillShowUI>"
             : $"        <Key>{XmlEsc(p.ProductKey)}</Key>\n        <WillShowUI>OnError</WillShowUI>";
@@ -369,7 +311,7 @@ public sealed class UnattendedService(LocalizationService localization) : IUnatt
       <SetupUILanguage>
         <UILanguage>{locale}</UILanguage>
       </SetupUILanguage>
-      <InputLocale>{locale}</InputLocale>
+      <InputLocale>{keyboard}</InputLocale>
       <SystemLocale>{locale}</SystemLocale>
       <UILanguage>{locale}</UILanguage>
       <UserLocale>{locale}</UserLocale>
@@ -421,18 +363,42 @@ autoinstall:
   version: 1
   locale: {p.Locale.Replace('-', '_')}.UTF-8
   keyboard:
-    layout: {p.KeyboardLayout}
+    layout: "{p.KeyboardLayout}"
+  timezone: "{UnattendedRules.GetLinuxTimeZone(p)}"
   identity:
-    hostname: {p.ComputerName}
-    username: {p.Username}
+    hostname: "{p.ComputerName}"
+    username: "{p.Username}"
     password: "{UnattendedPassword.HashForLinux(p.Password)}"
   ssh:
     install-server: {(p.EnableSsh ? "true" : "false")}
     allow-pw: {(p.EnableSsh ? "true" : "false")}
-  storage:
-    layout:
-      name: {(p.AutoPartitionDisk ? "lvm" : "direct")}
+{(p.AutoPartitionDisk ? "  storage:\n    layout:\n      name: lvm" : "  interactive-sections:\n    - storage")}
   updates: security
+""";
+
+    private const string DebianDisk = """
+d-i partman-auto/method string regular
+d-i partman-auto/choose_recipe select atomic
+d-i partman-partitioning/confirm_write_new_label boolean true
+d-i partman/choose_partition select finish
+d-i partman/confirm boolean true
+d-i partman/confirm_nooverwrite boolean true
+""";
+
+    // With "clearpart --all", every disk of the computer would be erased, the USB drive included.
+    // The disk is only chosen if there is a single one inside. If not, the installer asks.
+    private const string FedoraDisk = """
+%include /tmp/ventoy2026-disk.ks
+
+%pre
+touch /tmp/ventoy2026-disk.ks
+disks=$(lsblk -dnP -o NAME,TYPE,TRAN,RM | grep 'TYPE="disk"' | grep 'RM="0"' | grep -v 'TRAN="usb"' | grep -v 'NAME="zram' | sed 's/^NAME="\([^"]*\)".*/\1/')
+if [ "$(echo $disks | wc -w)" -eq 1 ]; then
+  echo "ignoredisk --only-use=$disks" > /tmp/ventoy2026-disk.ks
+  echo "clearpart --all --initlabel --drives=$disks" >> /tmp/ventoy2026-disk.ks
+  echo "autopart --type=lvm" >> /tmp/ventoy2026-disk.ks
+fi
+%end
 """;
 
     private static string BuildDebianPreseed(UnattendedProfile p) => $"""
@@ -447,11 +413,8 @@ d-i passwd/user-fullname string {p.Username}
 d-i passwd/username string {p.Username}
 d-i passwd/user-password password {p.Password}
 d-i passwd/user-password-again password {p.Password}
-d-i time/zone string Europe/Madrid
-d-i partman-auto/method string {(p.AutoPartitionDisk ? "regular" : "lvm")}
-d-i partman-auto/choose_recipe select atomic
-d-i partman/confirm boolean true
-d-i partman/confirm_nooverwrite boolean true
+d-i time/zone string {UnattendedRules.GetLinuxTimeZone(p)}
+{(p.AutoPartitionDisk ? DebianDisk : "# The installer asks how to partition the disk.")}
 tasksel tasksel/first multiselect standard{(p.EnableSsh ? ", ssh-server" : "")}
 d-i finish-install/reboot_in_progress note
 """;
@@ -460,10 +423,10 @@ d-i finish-install/reboot_in_progress note
 # Generated by Ventoy 2026 by CroketWorld (https://croket.tech)
 lang {p.Locale.Replace('-', '_')}.UTF-8
 keyboard {p.KeyboardLayout}
-timezone Europe/Madrid --utc
+timezone {UnattendedRules.GetLinuxTimeZone(p)} --utc
 network --bootproto=dhcp --hostname={p.ComputerName}
-user --name={p.Username} --groups=wheel --password={p.Password} --plaintext
-{(p.AutoPartitionDisk ? "clearpart --all --initlabel\nautopart --type=lvm" : "autopart")}
+user --name={p.Username} --groups=wheel --password={UnattendedPassword.HashForLinux(p.Password)} --iscrypted
+{(p.AutoPartitionDisk ? FedoraDisk : "# The installer asks how to partition the disk.")}
 {(p.EnableSsh ? "services --enabled=sshd" : "")}
 reboot
 
@@ -475,22 +438,10 @@ reboot
 
     private static string XmlEsc(string value) => SecurityElement.Escape(value) ?? string.Empty;
 
-    private static string? ResolveMountRoot(UsbDriveInfo drive)
+    /// <summary>Reads the scripts of an image. Ventoy accepts one or several.</summary>
+    private static List<string> ReadTemplates(JsonObject entry)
     {
-        if (!string.IsNullOrWhiteSpace(drive.DataPartitionMountPoint))
-        {
-            return drive.DataPartitionMountPoint;
-        }
-        if (drive.DriveLetterOrMount.Length == 2 && drive.DriveLetterOrMount[1] == ':')
-        {
-            return $"{drive.DriveLetterOrMount}\\";
-        }
-        return null;
-    }
-
-    private static string? GetVentoyJsonPath(UsbDriveInfo drive)
-    {
-        var root = ResolveMountRoot(drive);
-        return root is null ? null : Path.Combine(root, "ventoy", "ventoy.json");
+        IEnumerable<JsonNode?> nodes = entry["template"] is JsonArray several ? several : new[] { entry["template"] };
+        return [.. nodes.Select(VentoyDriveFiles.GetText).OfType<string>().Select(VentoyImageFormats.NormalizeVentoyPath)];
     }
 }

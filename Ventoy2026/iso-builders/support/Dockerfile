@@ -8,7 +8,10 @@ RUN dotnet publish src/Ventoy2026.SupportIso/Ventoy2026.SupportIso.csproj -c Rel
 FROM alpine:3.25 AS image
 RUN apk add --no-cache \
     linux-lts linux-firmware-rtl_nic linux-firmware-tigon linux-firmware-bnx2 \
-    kmod cpio gzip xz zstd grub grub-bios grub-efi xorriso mtools
+    kmod cpio gzip xz zstd xorriso mtools
+
+# Without its scripts: they look for the drive that starts the computer, and a container has none.
+RUN apk add --no-cache --no-scripts grub grub-bios grub-efi
 
 # System that runs in memory. Its libraries are the ones that .NET needs.
 RUN apk add --no-cache --initdb --root /system \

@@ -85,8 +85,6 @@ done
 
 format_ventoy_disk_mbr 0 $LOOP fdisk
 
-$GRUB_DIR/sbin/grub-bios-setup  --skip-fs-probe  --directory="./grub/i386-pc"  $LOOP
-
 curver=$(get_ventoy_version_from_cfg ./grub/grub.cfg)
 
 tmpmnt=./ventoy-${curver}-mnt
@@ -151,6 +149,14 @@ dd status=none bs=1024 count=16  if=./tool/x86_64/vtoycli  of=$tmpmnt/tool/mount
 dd status=none bs=1024 count=16  if=./tool/aarch64/vtoycli of=$tmpmnt/tool/mount.exfat-fuse_aarch64
 cp -a ./tool/create_ventoy_iso_part_dm.sh  $tmpmnt/tool/
 
+
+# The files are read from the image: in a container, the drive of this folder may not exist.
+if ! $GRUB_DIR/sbin/grub-bios-setup --skip-fs-probe --directory="$tmpmnt/grub/i386-pc" $LOOP; then
+    echo "The boot sector was not written."
+    umount $tmpmnt
+    losetup -d $LOOP
+    exit 1
+fi
 
 rm -f $tmpmnt/grub/i386-pc/*.img
 

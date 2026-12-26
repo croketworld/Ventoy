@@ -45,6 +45,10 @@ wait_for() {
         convert "$box/screen.ppm" "$shots/$name.png" 2>/dev/null || continue
         convert "$box/screen.ppm" -colorspace Gray -resize 200% "$box/large.png"
         tesseract "$box/large.png" "$box/text" >/dev/null 2>&1 || true
+        # Ventoy's own warning about a wrong drive also has its name.
+        if grep -Eiq 'NOT a standard' "$box/text.txt"; then
+            break
+        fi
         if grep -Eiq "$words" "$box/text.txt"; then
             echo "ok    $name"
             return 0
@@ -66,7 +70,7 @@ for mode in ${4:-bios uefi}; do
         -device qemu-xhci -device usb-storage,drive=usb,bootindex=0 \
         -nic user,model=e1000 -no-reboot -monitor "unix:$box/monitor,server,nowait" &
     qemu=$!
-    if wait_for "$mode-1-menu" 'croket|ventoy' 90; then
+    if wait_for "$mode-1-menu" 'No ISO|F1:|F8:|Localboot' 90; then
         sleep 3
         monitor 'sendkey f8'
         # The questions, and then the report with the address: nothing is sent.

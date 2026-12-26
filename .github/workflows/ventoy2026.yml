@@ -1,0 +1,67 @@
+name: Ventoy by CroketWorld
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches-ignore: [ master ]
+  workflow_dispatch:
+
+jobs:
+  programs:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-24.04, windows-latest ]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+    # actions/checkout cannot read repositories that use SHA-256.
+    - &code
+      name: Get the code
+      shell: bash
+      run: |
+        git init --quiet --object-format=sha256 .
+        git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+        git fetch --quiet --depth 1 origin "$GITHUB_REF"
+        git checkout --quiet FETCH_HEAD
+    - uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: 11.0.x
+    - name: Build
+      working-directory: Ventoy2026
+      run: dotnet build Ventoy2026.sln -c Release -p:EnableWindowsTargeting=true
+    - name: Test
+      working-directory: Ventoy2026
+      run: dotnet test tests/Ventoy2026.Tests -c Release --no-build
+    - name: Test the signing scripts
+      if: runner.os == 'Linux'
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -qy expect
+        bash INSTALL/tests/sign_efi_test.sh
+
+  # Without a signature: this package is only to try the boot menu. It is not published.
+  boot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+    - *code
+    - name: Build the support image
+      run: bash Ventoy2026/iso-builders/build-support-iso.sh
+    - name: Build the boot files and the package
+      run: VENTOY_UNSIGNED=YES docker compose up --exit-code-from ventoy
+    - name: Boot with BIOS and UEFI and press F8
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -qy qemu-system-x86 ovmf dosfstools exfat-fuse socat imagemagick tesseract-ocr
+        sudo bash Ventoy2026/tests/boot/boot_test.sh INSTALL/ventoy-*-unsigned-linux.tar.gz Ventoy2026/dist/isos/croket-support.iso shots
+    - name: Keep the screenshots
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: screenshots
+        path: |
+          shots
+          DOC/build.log

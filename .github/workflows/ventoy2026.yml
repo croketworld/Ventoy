@@ -17,9 +17,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-    - &code
-      name: Get the code
-      uses: actions/checkout@v5
+    - uses: actions/checkout@v5
     - uses: actions/setup-dotnet@v5
       with:
         dotnet-version: 11.0.x
@@ -41,7 +39,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
-    - *code
+    - uses: actions/checkout@v5
     - name: Build the support image
       run: bash Ventoy2026/iso-builders/build-support-iso.sh
     - name: Build the boot files and the package

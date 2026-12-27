@@ -138,7 +138,7 @@ public sealed partial class MainForm
         _cmbCluster = new ComboBox();
         _chkReserveSpace = new CheckBox();
         _txtReserveSize = new TextBox();
-        _chkAlign4K = new CheckBox();
+        _chkAlign4K = new ReadableCheckBox();
         _lblInstallPreview = new Label();
         _btnInstallRun = VentoyTheme.CreatePrimaryButton("Instalar Ventoy");
 
@@ -172,8 +172,8 @@ public sealed partial class MainForm
         _txtUnattendedLocale = new TextBox();
         _txtUnattendedKb = new TextBox();
         _txtUnattendedKey = new TextBox();
-        _chkBypassWin11 = new CheckBox();
-        _chkEnableSsh = new CheckBox();
+        _chkBypassWin11 = new ReadableCheckBox();
+        _chkEnableSsh = new ReadableCheckBox();
         _btnUnattendedCreate = VentoyTheme.CreatePrimaryButton("Generar y vincular");
         _btnUnattendedPreview = VentoyTheme.CreateSecondaryButton("Vista previa script");
         _btnUnattendedRemove = VentoyTheme.CreateDangerButton("Eliminar asignación");
@@ -395,7 +395,7 @@ public sealed partial class MainForm
         _tabImages.BackColor = VentoyTheme.BgCanvas;
         _tabImages.Padding = new Padding(12);
 
-        ConfigureSplitContainer(_imagesSplit, Orientation.Vertical, FixedPanel.Panel2, 680);
+        ConfigureSplitContainer(_imagesSplit, Orientation.Vertical, FixedPanel.Panel2, 880);
 
         // Panel1: Drive selector + Images ListView
         var topDriveBar = new FlowLayoutPanel
@@ -546,7 +546,7 @@ public sealed partial class MainForm
         var topFilters = new FlowLayoutPanel
         {
             Dock = DockStyle.Top,
-            Height = 46,
+            AutoSize = true,
             Padding = new Padding(4)
         };
         StyleCombo(_cmbCatalogDrive, 220);
@@ -600,6 +600,7 @@ public sealed partial class MainForm
         _lstTranslations.BackColor = VentoyTheme.BgInput;
         _lstTranslations.ForeColor = VentoyTheme.TextPrimary;
         _lstTranslations.BorderStyle = BorderStyle.FixedSingle;
+        _lstTranslations.HorizontalScrollbar = true;
 
         _btnImportTranslation.Width = 340;
         _btnImportTranslation.AutoSize = false;

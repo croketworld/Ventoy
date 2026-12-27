@@ -92,6 +92,16 @@ public sealed partial class MainForm : Form
         }
     }
 
+    /// <summary>On a small screen, the footer would end up behind the taskbar.</summary>
+    /// <param name="e">Event.</param>
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        var screen = Screen.FromControl(this).WorkingArea;
+        Size = new Size(Math.Min(Width, screen.Width), Math.Min(Height, screen.Height));
+        Location = new Point(screen.Left + ((screen.Width - Width) / 2), screen.Top + ((screen.Height - Height) / 2));
+    }
+
     /// <inheritdoc />
     protected override void OnFormClosing(FormClosingEventArgs e)
     {

@@ -120,6 +120,8 @@ public sealed partial class MainForm
         TranslateFormRows();
         TranslateColumns();
         _txtHelp.Text = _loc.T("help.body");
+        // Otherwise Windows selects the whole text when its tab opens.
+        _txtHelp.Select(0, 0);
         UpdateInstallCommandPreview();
     }
 

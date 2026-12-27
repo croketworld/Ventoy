@@ -237,6 +237,8 @@ public sealed partial class MainForm
         _shellSplit.Dock = DockStyle.Fill;
         _shellSplit.Orientation = Orientation.Horizontal;
         _shellSplit.FixedPanel = FixedPanel.Panel2;
+        // Without its size here, the distance does not fit and the footer ends up cut.
+        _shellSplit.Size = new Size(1120, 740);
         _shellSplit.SplitterDistance = 638;
         _shellSplit.SplitterWidth = 4;
         _shellSplit.BackColor = VentoyTheme.BorderSubtle;

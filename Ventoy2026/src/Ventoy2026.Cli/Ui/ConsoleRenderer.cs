@@ -81,8 +81,14 @@ public sealed class ConsoleRenderer(LocalizationService loc)
     {
         Console.WriteLine();
         WriteWarning(reason);
-        return ReadYesNoOrBack(loc.T("protection.continue"), defaultYes: false, allowBack: false) == true;
+        return Confirm(loc.T("protection.continue"));
     }
+
+    /// <summary>Asks before something that cannot be undone. Without an answer, it is no.</summary>
+    /// <param name="question">The question.</param>
+    /// <returns>Whether to go on.</returns>
+    public bool Confirm(string question) =>
+        ReadYesNoOrBack($"{question} (Y/N) [N]", defaultYes: false, allowBack: false) == true;
 
     /// <summary>
     /// Prompts Y/N with support for optional "0" back command.

@@ -233,14 +233,12 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
 
         if (!cmd.AutoConfirm)
         {
-            var c1 = ui.ReadYesNoOrBack(loc.T("install.confirm1", drive.DriveLetterOrMount), defaultYes: false, allowBack: false);
-            if (c1 != true)
+            if (!ui.Confirm(loc.T("install.confirm1", drive.DriveLetterOrMount)))
             {
                 ConsoleRenderer.WriteWarning(loc.T("install.cancelled"));
                 return 0;
             }
-            var c2 = ui.ReadYesNoOrBack(loc.T("install.confirm2", drive.DriveLetterOrMount), defaultYes: false, allowBack: false);
-            if (c2 != true)
+            if (!ui.Confirm(loc.T("install.confirm2", drive.DriveLetterOrMount)))
             {
                 ConsoleRenderer.WriteWarning(loc.T("install.cancelled"));
                 return 0;
@@ -447,8 +445,7 @@ public sealed class CommandExecutor(VentoyOrchestrator orchestrator, ConsoleRend
 
         if (!cmd.AutoConfirm)
         {
-            var confirm = ui.ReadYesNoOrBack(loc.T("images.remove.confirm", cmd.ImagePath), defaultYes: false, allowBack: false);
-            if (confirm != true)
+            if (!ui.Confirm(loc.T("images.remove.confirm", cmd.ImagePath)))
             {
                 ConsoleRenderer.WriteWarning(loc.T("images.remove.cancelled"));
                 return 0;

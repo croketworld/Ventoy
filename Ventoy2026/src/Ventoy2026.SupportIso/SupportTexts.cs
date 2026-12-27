@@ -44,7 +44,7 @@ internal sealed class SupportTexts(bool spanish)
         "The report was not sent and is not saved. Take a photo of this screen and write it at https://support.croket.tech");
 
     /// <summary>Gets the last message.</summary>
-    public string Restart => Choose("Pulsa Intro para reiniciar.", "Press Enter to restart.");
+    public string Restart => Choose("Pulsa Intro para reiniciar", "Press Enter to restart");
 
     /// <summary>Explains how the sending ended.</summary>
     /// <param name="result">Answer of the service.</param>

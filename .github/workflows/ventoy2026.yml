@@ -27,6 +27,23 @@ jobs:
     - name: Test
       working-directory: Ventoy2026
       run: dotnet test tests/Ventoy2026.Tests -c Release --no-build
+    # The computer of this job is thrown away, and the drives of these windows do not exist.
+    - name: Test the warnings of the window
+      if: runner.os == 'Windows'
+      working-directory: Ventoy2026
+      shell: bash
+      env:
+        VENTOY_DISPOSABLE_WINDOWS: 1
+      run: |
+        tests/Ventoy2026.WindowTests/bin/Release/net11.0-windows/Ventoy2026.WindowTests.exe \
+          tests/Ventoy2026.SimulatedCli/bin/Release/net11.0/ventoy2026.exe "$RUNNER_TEMP/windows"
+    - name: Keep the pictures of the window
+      if: always() && runner.os == 'Windows'
+      uses: actions/upload-artifact@v4
+      with:
+        name: windows
+        path: ${{ runner.temp }}\windows
+        retention-days: 14
     - name: Test the signing scripts
       if: runner.os == 'Linux'
       run: |
@@ -44,7 +61,7 @@ jobs:
       run: bash Ventoy2026/iso-builders/build-support-iso.sh
     - name: Build the boot files and the package
       run: VENTOY_UNSIGNED=YES docker compose up --exit-code-from ventoy
-    - name: Boot with BIOS and UEFI and press F8
+    - name: Boot with BIOS and UEFI, in English and Spanish, and press F8
       run: |
         sudo apt-get update -q
         sudo apt-get install -qy qemu-system-x86 ovmf dosfstools exfat-fuse socat imagemagick tesseract-ocr

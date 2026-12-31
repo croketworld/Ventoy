@@ -21,7 +21,7 @@ public sealed partial class MainForm
             var item = new ListViewItem(drive.DriveLetterOrMount) { Tag = drive };
             item.SubItems.Add(drive.Name);
             item.SubItems.Add(drive.FormattedSize);
-            item.SubItems.Add(drive.InstalledVentoyVersion is null ? "Installed" : $"v{drive.InstalledVentoyVersion}");
+            item.SubItems.Add(drive.InstalledVentoyVersion is null ? (IsEs ? "Instalado" : "Installed") : $"v{drive.InstalledVentoyVersion}");
             item.SubItems.Add(drive.ExistingPartitionStyle?.ToString().ToUpperInvariant() ?? "MBR");
             _lvUpdateDrives.Items.Add(item);
         }

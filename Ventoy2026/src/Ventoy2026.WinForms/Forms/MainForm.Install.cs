@@ -142,7 +142,7 @@ public sealed partial class MainForm
     private bool ConfirmProtectionRisk(string reason) =>
         MessageBox.Show(
             this,
-            $"{reason}\n\n{_loc.T("protection.continue_window")}",
+            $"{reason}\n\n{_loc.T("protection.continue")}",
             Text,
             MessageBoxButtons.YesNo,
             MessageBoxIcon.Warning,

@@ -600,9 +600,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
 
             // Double Y/N Confirmation
             Console.WriteLine();
-            ConsoleRenderer.WriteWarning(loc.T("install.confirm1", options.TargetDrive.DriveLetterOrMount));
-            var c1 = ui.ReadYesNoOrBack("(Y/N) [N]", defaultYes: false, allowBack: false);
-            if (c1 != true)
+            if (!ui.Confirm(loc.T("install.confirm1", options.TargetDrive.DriveLetterOrMount)))
             {
                 ConsoleRenderer.WriteWarning(loc.T("install.cancelled"));
                 ui.WaitForEnter();
@@ -610,9 +608,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             }
 
             Console.WriteLine();
-            ConsoleRenderer.WriteWarning(loc.T("install.confirm2", options.TargetDrive.DriveLetterOrMount));
-            var c2 = ui.ReadYesNoOrBack("(Y/N) [N]", defaultYes: false, allowBack: false);
-            if (c2 != true)
+            if (!ui.Confirm(loc.T("install.confirm2", options.TargetDrive.DriveLetterOrMount)))
             {
                 ConsoleRenderer.WriteWarning(loc.T("install.cancelled"));
                 ui.WaitForEnter();
@@ -1024,8 +1020,7 @@ public sealed class InteractiveMenu(VentoyOrchestrator orchestrator, ConsoleRend
             if (int.TryParse(raw, out var idx) && idx >= 1 && idx <= images.Count)
             {
                 var selected = images[idx - 1];
-                var confirm = ui.ReadYesNoOrBack(loc.T("images.remove.confirm", selected.RelativePath), defaultYes: false, allowBack: false);
-                if (confirm != true)
+                if (!ui.Confirm(loc.T("images.remove.confirm", selected.RelativePath)))
                 {
                     ConsoleRenderer.WriteWarning(loc.T("images.remove.cancelled"));
                     ui.WaitForEnter();
